@@ -5,8 +5,8 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Explore AI tools for writing, research, coding, design, video, and audio.">
-    <title>PromptedAI | Find your next AI tool</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
+    <title>PromptedAI | Learn to speak to AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=28) }}">
     {% include '_adsense.html' %}
     <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='tools.js', v=2) }}" defer></script>
   </head>
@@ -34,8 +34,8 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="eyebrow"><span class="pulse-dot"></span> YOUR AI TOOLKIT STARTS HERE</p>
-          <h1 id="hero-title">Find your next<br><span>great idea.</span></h1>
-          <p class="hero-lede">A clearer way to find AI tools for the things you want to make, learn, and get done.</p>
+          <h1 id="hero-title">Learn to <br><span>speak to AI</span></h1>
+          <p class="hero-lede">Explore AI tools, try community prompts, and combine your best prompts into a project.</p>
           <form class="tool-search" id="tool-search-form" role="search">
             <label class="visually-hidden" for="tool-query">Search AI tools</label>
             <span class="search-icon" aria-hidden="true">⌕</span>
@@ -80,13 +80,37 @@
         <div class="tool-grid" id="tool-grid" aria-live="polite"></div>
       </section>
 
-      <section class="about-panel" id="about">
-        <div class="about-symbol" aria-hidden="true">✦</div>
-        <div><p class="eyebrow">A SIMPLE START</p><h2>One hub. Many ways to make.</h2><p>Browse a growing collection of AI tools, compare what each one is for, and jump straight to the provider when you find a fit.</p></div>
-        <a class="text-link" href="#tools">Explore the directory <span aria-hidden="true">↑</span></a>
+      {% set member = session.get('is_admin') or (current_user() and current_user().subscription_plan|lower == 'premium' and current_user().subscription_status|lower in ['active', 'trialing']) %}
+      <section class="home-benefits" id="about" aria-label="Why use PromptedAI">
+        <article class="benefit">
+          <p class="eyebrow"><span aria-hidden="true">✦</span> Why PromptedAI</p>
+          <h2>One idea, five ways to start</h2>
+          <p>Describe what you want to make. Compare five prompts, edit the best one and open your favorite AI tool. Save what works in a project so you can reuse it next time.</p>
+          <a class="button" href="{{ url_for('prompt_generator') }}">Try the generator <span aria-hidden="true">→</span></a>
+          <a class="guide-link" href="{{ url_for('project_guide') }}">How to build an app with Saved Projects →</a>
+        </article>
+        <article class="benefit benefit-premium">
+          <p class="eyebrow"><span aria-hidden="true">✧</span> {{ 'Your Premium benefits' if member else 'Why Premium' }}</p>
+          <h2>{{ 'Make the most of Premium' if member else 'Go beyond three tries a day' }}</h2>
+          <p>Generate prompts and post to the Feed without daily limits. Keep up to 10 projects with 20 prompts each, so every client or idea has its own space.</p>
+          {% if member %}
+            <a class="button" href="{{ url_for('saved_prompts') }}">Open saved projects <span aria-hidden="true">→</span></a>
+          {% else %}
+            <a class="button" href="{{ url_for('subscription') if current_user() else url_for('register') }}">Explore Premium · {{ premium_price }} USD/month <span aria-hidden="true">→</span></a>
+          {% endif %}
+        </article>
       </section>
 
-      <footer class="site-footer"><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>{% include '_beta.html' %}<span>Discover tools. Make something new. · Created by Kash Technology LLC</span><a href="{{ url_for('admin_login') }}">Admin</a></footer>
+      <section class="home-trust" aria-labelledby="trust-title">
+        <h2 id="trust-title">PromptedAI is built by Kash Technology LLC</h2>
+        <div>
+          <p><strong>Community ratings</strong>Members rate individual prompts. We label demo posts and sample ratings. <a href="{{ url_for('feed', sort='top') }}">See rated prompts →</a></p>
+          <p><strong>Project privacy</strong>You choose which projects to publish and which to keep private. <a href="{{ url_for('your_data') }}">Review your controls →</a></p>
+          <p><strong>Payments through Stripe</strong>Review the monthly price before checkout and cancel renewal in your account. <a href="{{ url_for('subscription_terms') }}">Read the terms →</a></p>
+        </div>
+      </section>
+
+      <footer class="site-footer"><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>{% include '_beta.html' %}<span>Discover tools. Make something new.</span><a href="{{ url_for('admin_login') }}">Admin</a></footer>
     </main>
     {% include '_premium_offer.html' %}
   </body>

@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Feed | PromptedAI</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=29) }}">
     {% include '_adsense.html' %}
     {% if current_user() %}<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='feed.js', v=1) }}" defer></script>{% endif %}
     {% if current_user() %}
@@ -13,7 +13,7 @@
     <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js') }}" defer></script>
   {% endif %}
 </head>
-  <body>
+  <body class="community-shell">
     <main class="site-shell community-feed-page">
       <header class="comment-header">
         <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>
@@ -79,6 +79,18 @@
           <a class="{{ 'active' if not selected_category else '' }}" href="{{ url_for('feed', sort=sort_by) }}">All</a>
           {% for category in prompt_categories %}<a class="{{ 'active' if selected_category == category else '' }}" href="{{ url_for('feed', sort=sort_by, category=category) }}">{{ category }}</a>{% endfor %}
         </nav>
+        {% if shared_projects %}
+          <section class="feed-projects" aria-label="Recently shared projects">
+            <h3>Recently shared projects</h3>
+            {% for project in shared_projects %}
+              <a id="shared-{{ project.id }}" href="{{ url_for('public_projects', _anchor='project-' ~ project.id) }}">
+                <strong>{{ project.name }} →</strong>
+                <span>{{ project.category }} · by {{ project.author }}</span>
+              </a>
+            {% endfor %}
+            <a href="{{ url_for('public_projects') }}">Browse all public projects →</a>
+          </section>
+        {% endif %}
         {% if posts %}
           <div class="feed-grid">
             {% for post in posts %}

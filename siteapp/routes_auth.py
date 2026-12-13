@@ -221,6 +221,7 @@ def register_auth_routes(app):
             flash("Your email is verified and you are signed in.", "success")
             if return_to_subscription:
                 return redirect(url_for("subscription"))
-        else:
-            flash("You are signed in.", "success")
-        return redirect(url_for("account"))
+            return redirect(url_for("account"))
+
+        flash("You are signed in.", "success")
+        return redirect(app.config["PUBLIC_BASE_URL"].rstrip("/") + "/", code=303)

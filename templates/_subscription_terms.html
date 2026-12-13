@@ -1,0 +1,14 @@
+<p>These terms cover new PromptedAI Premium subscriptions purchased from Kash Technology LLC. Save or print this page for your records.</p>
+<h2>Monthly payment and automatic renewal</h2>
+<p><strong>Premium costs {{ premium_price }} USD per month.</strong> When you complete checkout, you authorize Kash Technology LLC to charge your selected payment method through Stripe for the first month and automatically each month afterward until you cancel. Review the total and any applicable taxes in Stripe before confirming payment.</p>
+<h2>What Premium includes</h2>
+<p>Premium includes unlimited AI prompt generations and Feed posts, up to 10 projects with 20 prompts each, unlimited comments and unlimited tool suggestions. Subscriptions to external AI tools are separate.</p>
+<h2>How to cancel</h2>
+<p>Before your next renewal, open <a href="{{ url_for('subscription') }}">Account → Subscription &amp; billing</a>, select <strong>Cancel membership</strong>, then <strong>Confirm cancellation</strong>. Check that the page shows “Cancellation scheduled.”</p>
+<p>Cancellation stops future renewals. You keep Premium access until the end of the current billing period, then your account returns to the free plan. Signing out or leaving the site does not cancel your subscription.</p>
+<h2>Billing records and refunds</h2>
+<p>Use Payment history to review invoices and Manage billing to update your payment method.</p>
+{% include '_refund_policy.html' %}
+<h2>Subscription records</h2>
+<p>We send the terms version, acceptance time and account identifier to Stripe with your checkout request. See our <a href="{{ url_for('privacy') }}">Privacy Policy</a> and <a href="{{ url_for('data_usage') }}">Data Usage Policy</a> for more information.</p>
+<a class="back-link" href="{{ url_for('subscription') }}">Go to Subscription &amp; billing →</a>

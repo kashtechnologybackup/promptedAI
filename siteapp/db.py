@@ -494,6 +494,8 @@ def init_db():
         database.execute(
             "ALTER TABLE prompt_folders ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'"
         )
+    if "feed_shared_at" not in prompt_folder_columns:
+        database.execute("ALTER TABLE prompt_folders ADD COLUMN feed_shared_at TIMESTAMP")
     if "sort_order" not in prompt_folder_columns:
         database.execute(
             "ALTER TABLE prompt_folders ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"

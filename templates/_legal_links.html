@@ -1,0 +1,6 @@
+<nav class="legal-links" aria-label="Privacy and data">
+  <a href="{{ url_for('privacy') }}"{% if request.endpoint == 'privacy' %} aria-current="page"{% endif %}>Privacy Policy</a>
+  <a href="{{ url_for('data_usage') }}"{% if request.endpoint == 'data_usage' %} aria-current="page"{% endif %}>Data Usage Policy</a>
+  <a href="{{ url_for('your_data') }}"{% if request.endpoint == 'your_data' %} aria-current="page"{% endif %}>Your Data</a>
+  <a href="{{ url_for('subscription_terms') }}"{% if request.endpoint == 'subscription_terms' %} aria-current="page"{% endif %}>Subscription Terms</a>
+</nav>

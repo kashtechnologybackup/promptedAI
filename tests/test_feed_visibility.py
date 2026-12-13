@@ -1,5 +1,6 @@
 """Verify guest previews and member access using only a temporary SQLite database."""
 
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -180,3 +181,95 @@ class FeedVisibility(unittest.TestCase):
         with self.client.application.app_context():
             rows = get_db().execute("SELECT prompt_text FROM community_prompts WHERE user_id = 2")
             self.assertEqual([row[0] for row in rows], [clean])
+
+    def test_public_privacy_and_data_pages(self):
+        app = self.client.application
+        app.config.update(PRIVACY_CONTACT_EMAIL="", ADMIN_NOTIFICATION_EMAIL="private@example.org")
+        for path in ("/", "/register", "/login", "/privacy", "/data-usage", "/your-data"):
+            page = self.client.get(path)
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(b'href="/privacy"', page.data)
+            self.assertIn(b'href="/data-usage"', page.data)
+            if path == "/data-usage":
+                self.assertIn(b'<h1 class="admin-title">Data Usage Policy</h1>', page.data)
+                self.assertIn(b"When you generate prompts", page.data)
+            self.assertIn(b'href="/your-data"', page.data)
+            self.assertNotIn(b"private@example.org", page.data)
+        app.config["PRIVACY_CONTACT_EMAIL"] = "privacy@example.org"
+        for path in ("/privacy", "/data-usage", "/your-data"):
+            self.assertIn(b"mailto:privacy@example.org", self.client.get(path).data)
+
+    def test_project_guide(self):
+        page = self.client.get("/project-guide")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.data.count(b'class="project-copy-text"'), 4)
+        self.assertEqual(page.data.count(b'class="button project-copy"'), 4)
+        self.assertIn(b'href="/project-guide"', self.client.get("/").data)
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        self.assertIn(b'href="/project-guide"', self.client.get("/saved-prompts").data)
+
+    def test_project_sharing_is_owner_only_and_reversible(self):
+        url = "/saved-prompts/folders/1/share"
+        with self.client.application.app_context():
+            db = get_db()
+            db.execute("UPDATE prompt_folders SET is_public=0, name='Weekend bag' WHERE id=1")
+            db.commit()
+        guest = self.client.application.test_client()
+        share = {"csrf_token": "test", "action": "share"}
+        with self.client.session_transaction() as session:
+            session.update(user_id=2, session_version=0, csrf_token="test")
+        self.client.post(url, data=share)
+        self.assertNotIn(b'id="shared-1"', guest.get("/feed").data)
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        self.assertIn(b"Share on Feed", self.client.get("/saved-prompts").data)
+        self.assertEqual(self.client.post(url, data={"action":"share"}).status_code, 400)
+        self.assertEqual(self.client.post(url, data=share).location, "/feed#shared-1")
+        self.assertIn(b'href="/projects#project-1"', guest.get("/feed").data)
+        self.assertIn(b'id="project-1"', guest.get("/projects").data)
+        self.assertIn(b"Make private", self.client.get("/saved-prompts?folder=1").data)
+        self.client.post(url, data={"csrf_token":"test", "action":"private"})
+        for path in ("/feed", "/projects", "/users/author?tab=projects"):
+            self.assertNotIn(b"Weekend bag", guest.get(path).data)
+        self.assertIn(b"Public content", self.client.get("/saved-prompts").data)
+
+    def test_project_export_access_and_order(self):
+        url = "/saved-prompts/folders/1/export?download=txt"
+        self.assertEqual(self.client.get(url).status_code, 302)
+        with self.client.session_transaction() as session:
+            session.update(user_id=2, session_version=0)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0)
+        with self.client.application.app_context():
+            db = get_db()
+            db.execute("UPDATE saved_community_prompts SET sort_order = 2")
+            db.execute("UPDATE project_prompts SET sort_order = 1")
+            db.commit()
+        response = self.client.get(url)
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        self.assertLess(response.data.index(b"Public content"), response.data.index(b"Hidden body"))
+        self.assertIn(b"2. Hidden title (Feed: author)", response.data)
+
+    @patch("siteapp.routes_generator.generate_text")
+    def test_project_generation(self, generate):
+        url = "/saved-prompts/folders/1/export"
+        self.client.application.config.update(OPENAI_API_KEY="test")
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        page = self.client.get(url).get_data(as_text=True)
+        data = dict(re.findall(r'name="(digest|generation_id|csrf_token)" value="([^"]+)"', page))
+        self.assertIn(b"project changed", self.client.post(url, data=dict(data, digest="old")).data)
+        generate.assert_not_called()
+        generate.return_value = None
+        failed = self.client.post(url, data=data)
+        self.assertIn(b"3 remaining", failed.data)
+        data["generation_id"] = "retry"
+        generate.return_value = "<script>example()</script>"
+        result = self.client.post(url, data=data)
+        self.assertIn(b"&lt;script&gt;example()", result.data)
+        self.assertIn(b"Hidden body", generate.call_args.args[2].encode())
+        self.client.post(url, data=data)
+        self.assertEqual(generate.call_count, 2)
+        self.assertIn(b"2 remaining", self.client.get(url).data)

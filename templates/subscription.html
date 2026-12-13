@@ -93,6 +93,17 @@
         {% elif not is_premium and billing_ready %}
           <form method="post" action="{{ url_for('stripe_checkout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <fieldset class="subscription-consent">
+              <legend>Monthly subscription</legend>
+              <p><strong>{{ premium_price }} USD at checkout, then {{ premium_price }} USD every month until canceled.</strong> Review any applicable taxes in Stripe.</p>
+              <p>Cancel before renewal under Account → Subscription &amp; billing → Cancel membership. Confirm to keep access through the end of your paid month.</p>
+              {% include '_refund_policy.html' %}
+              <a href="{{ url_for('subscription_terms') }}" target="_blank" rel="noopener">Read Subscription Terms ↗</a>
+              <label>
+                <input type="checkbox" name="subscription_terms" value="{{ terms_version }}" required>
+                <span>I agree to the Subscription Terms and authorize Kash Technology LLC to charge my payment method {{ premium_price }} USD each month until I cancel.</span>
+              </label>
+            </fieldset>
             <button class="button submit" type="submit">Get Premium · {{ premium_price }}/month</button>
           </form>
           <form method="post" action="{{ url_for('stripe_refresh_subscription') }}">

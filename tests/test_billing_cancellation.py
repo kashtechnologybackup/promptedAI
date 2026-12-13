@@ -11,6 +11,7 @@ from flask import Flask
 
 import siteapp
 from siteapp.db import get_db
+from siteapp.constants import SUBSCRIPTION_TERMS_VERSION
 
 
 class BillingCancellation(unittest.TestCase):
@@ -50,19 +51,36 @@ class BillingCancellation(unittest.TestCase):
             get_db().execute("UPDATE users SET subscription_plan = 'free', subscription_status = 'canceled'")
             get_db().commit()
         self.assertIn(b"Get Premium", self.client.get("/subscription").data)
+        self.assertIn(b"Subscription payments are nonrefundable", self.client.get("/subscription").data)
         self.assertIn(b"$10/month", self.client.get("/subscription").data)
         price = dict(active=True, currency="usd", unit_amount=500, recurring={"interval": "month"})
         with patch.object(stripe.Price, "retrieve", return_value=price), patch.object(
             stripe.checkout.Session, "create", return_value=SimpleNamespace(url="https://checkout.stripe.com/test")
         ) as checkout:
+            for values in ({}, {"subscription_terms": "outdated"}):
+                rejected = self.client.post("/subscription/checkout", data={"csrf_token": "test", **values},
+                                            follow_redirects=True)
+                self.assertIn(b"Review and accept", rejected.data)
+                checkout.assert_not_called()
             for amount in (500, 1000):
                 price["unit_amount"] = amount
-                response = self.client.post("/subscription/checkout", data={"csrf_token": "test"})
+                response = self.client.post("/subscription/checkout", data={"csrf_token": "test", "subscription_terms": SUBSCRIPTION_TERMS_VERSION})
                 if amount == 500:
                     self.assertEqual(response.location, "/subscription")
                     checkout.assert_not_called()
             checkout.assert_called_once()
+            consent = checkout.call_args.kwargs["metadata"]
+            self.assertEqual(consent["terms_version"], SUBSCRIPTION_TERMS_VERSION)
+            self.assertTrue(consent["terms_accepted_at"])
+            self.assertEqual(consent, checkout.call_args.kwargs["subscription_data"]["metadata"])
             self.assertEqual(checkout.call_args.kwargs["line_items"], [{"price": "price_monthly", "quantity": 1}])
+
+    def test_public_subscription_terms(self):
+        page = self.app.test_client().get("/subscription-terms")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"$10 USD per month", page.data)
+        self.assertIn(b"Confirm cancellation", page.data)
+        self.assertIn(b"eligible for a refund of that charge", page.data)
 
     def cancel(self):
         return self.client.post("/subscription/cancel", data={"csrf_token": "test", "confirm": "cancel"})

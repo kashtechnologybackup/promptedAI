@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from flask import flash, g, redirect, render_template, request, url_for
+from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .db import get_db
 from .prompt_validation import prompt_error
@@ -54,7 +54,7 @@ def insert_folder(database, user, name, public=False, category="Other"):
 
 def project_folders(database, user_id):
     return database.execute(
-        """SELECT f.id, f.name, f.is_public, f.category,
+        """SELECT f.id, f.name, f.is_public, f.category, f.feed_shared_at,
                   COUNT(s.id) + (SELECT COUNT(*) FROM project_prompts AS pp WHERE pp.folder_id = f.id) AS prompt_count
            FROM prompt_folders AS f
            LEFT JOIN saved_community_prompts AS s ON s.folder_id = f.id
@@ -62,6 +62,28 @@ def project_folders(database, user_id):
            ORDER BY f.sort_order, f.name COLLATE NOCASE""",
         (user_id,),
     ).fetchall()
+
+
+def ordered_project_items(database, folder_id=None):
+    """Return the signed-in owner's written and saved prompts in display order."""
+    query = """SELECT items.*, f.category AS project_category
+               FROM (
+                   SELECT s.folder_id, 'feed' AS item_kind, p.id AS item_id, s.sort_order,
+                          p.title, p.prompt_text, p.tool_slug, p.category, u.username AS author
+                   FROM saved_community_prompts s
+                   JOIN community_prompts p ON p.id = s.prompt_id
+                   JOIN users u ON u.id = p.user_id
+                   UNION ALL
+                   SELECT folder_id, 'owner', id, sort_order, title, prompt_text, tool_slug, NULL, NULL
+                   FROM project_prompts
+               ) items JOIN prompt_folders f ON f.id = items.folder_id
+               WHERE f.user_id = ?"""
+    params = [g.user["id"]]
+    if folder_id is not None:
+        query += " AND f.id = ?"
+        params.append(folder_id)
+    query += " ORDER BY items.folder_id, items.sort_order, items.item_kind, items.item_id"
+    return database.execute(query, params).fetchall()
 
 
 def register_feed_routes(app):
@@ -177,8 +199,18 @@ def register_feed_routes(app):
             "SELECT id, name, is_public, category FROM prompt_folders WHERE user_id = ? ORDER BY sort_order, name COLLATE NOCASE",
             (current_user_id,),
         ).fetchall() if g.user else []
+        shared_projects = database.execute(
+            """SELECT f.id, f.name, f.category, u.username AS author
+               FROM prompt_folders f JOIN users u ON u.id = f.user_id
+               WHERE f.is_public = 1 AND f.feed_shared_at IS NOT NULL
+                 AND (? = '' OR f.category = ?)
+                 AND (EXISTS (SELECT 1 FROM project_prompts WHERE folder_id = f.id)
+                      OR EXISTS (SELECT 1 FROM saved_community_prompts WHERE folder_id = f.id))
+               ORDER BY f.feed_shared_at DESC, f.id DESC LIMIT 3""",
+            (selected_category, selected_category),
+        ).fetchall()
         return render_template(
-            "community_feed.html", posts=posts,
+            "community_feed.html", posts=posts, shared_projects=shared_projects,
             tools=[{**tool, "slug": tool_slug(tool)} for tool in TOOLS],
             tools_by_slug=tools_by_slug, folders=folders, sort_by=sort_by,
             prompt_categories=PROMPT_CATEGORIES, selected_category=selected_category,
@@ -340,25 +372,9 @@ def register_feed_routes(app):
         visible_folders = [selected_folder] if selected_folder else folders
         items_by_folder = {folder["id"]: [] for folder in visible_folders}
         if visible_folders:
-            query = """SELECT items.*, f.category AS project_category
-                       FROM (
-                           SELECT s.folder_id, 'feed' AS item_kind, p.id AS item_id, s.sort_order,
-                                  p.title, p.prompt_text, p.tool_slug, p.category, u.username AS author
-                           FROM saved_community_prompts s
-                           JOIN community_prompts p ON p.id = s.prompt_id
-                           JOIN users u ON u.id = p.user_id
-                           UNION ALL
-                           SELECT folder_id, 'owner', id, sort_order, title, prompt_text, tool_slug, NULL, NULL
-                           FROM project_prompts
-                       ) items JOIN prompt_folders f ON f.id = items.folder_id
-                       WHERE f.user_id = ?"""
-            params = [g.user["id"]]
-            if selected_folder:
-                query += " AND f.id = ?"
-                params.append(selected_folder["id"])
-            query += " ORDER BY items.folder_id, items.sort_order, items.item_kind, items.item_id"
-            for item in database.execute(query, params).fetchall():
-                items_by_folder[item["folder_id"]].append(item)
+            for item in ordered_project_items(database, selected_folder["id"] if selected_folder else None):
+                if item["folder_id"] in items_by_folder:
+                    items_by_folder[item["folder_id"]].append(item)
         edit_id = request.args.get("edit_project_prompt")
         edit_kind = request.args.get("kind", "owner")
         selected_items = items_by_folder[selected_folder["id"]] if selected_folder else []
@@ -608,6 +624,36 @@ def register_feed_routes(app):
         flash("Folder and its saved prompts deleted." if deleted else "That folder could not be found.", "success" if deleted else "error")
         return redirect(url_for("saved_prompts"))
 
+    @app.post("/saved-prompts/folders/<int:folder_id>/share")
+    def share_project(folder_id):
+        if g.user is None:
+            return redirect(url_for("login"))
+        action = request.form.get("action")
+        if action not in {"share", "private"}:
+            abort(400)
+        database = get_db()
+        if action == "share":
+            updated = database.execute(
+                """UPDATE prompt_folders SET is_public = 1, feed_shared_at = CURRENT_TIMESTAMP
+                   WHERE id = ? AND user_id = ? AND feed_shared_at IS NULL
+                   AND (EXISTS (SELECT 1 FROM project_prompts WHERE folder_id = ?)
+                        OR EXISTS (SELECT 1 FROM saved_community_prompts WHERE folder_id = ?))""",
+                (folder_id, g.user["id"], folder_id, folder_id),
+            ).rowcount
+        else:
+            updated = database.execute(
+                "UPDATE prompt_folders SET is_public = 0, feed_shared_at = NULL WHERE id = ? AND user_id = ?",
+                (folder_id, g.user["id"]),
+            ).rowcount
+        database.commit()
+        if not updated:
+            return project_error("Check that the project exists, contains prompts and isn't already shared.")
+        if action == "share":
+            flash("Project shared on the Feed and your public profile.", "success")
+            return redirect(url_for("feed", _anchor=f"shared-{folder_id}"))
+        flash("Project is private and removed from the Feed.", "success")
+        return redirect(url_for("saved_prompts", folder=folder_id))
+
     @app.post("/saved-prompts/folders/<int:folder_id>/visibility")
     def set_prompt_folder_visibility(folder_id):
         if g.user is None:
@@ -625,8 +671,10 @@ def register_feed_routes(app):
         else:
             try:
                 updated = database.execute(
-                    "UPDATE prompt_folders SET name = ?, is_public = ?, category = ? WHERE id = ? AND user_id = ?",
-                    (name, is_public, category, folder_id, g.user["id"]),
+                    "UPDATE prompt_folders SET name = ?, is_public = ?, category = ?, "
+                    "feed_shared_at = CASE WHEN ? = 1 THEN feed_shared_at ELSE NULL END "
+                    "WHERE id = ? AND user_id = ?",
+                    (name, is_public, category, is_public, folder_id, g.user["id"]),
                 ).rowcount
                 database.commit()
                 flash("Project saved and published." if is_public else "Project saved and kept private.", "success" if updated else "error")

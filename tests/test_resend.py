@@ -164,10 +164,30 @@ class ResendSettings(unittest.TestCase):
             self.assertNotIn("user_id", session)
             csrf = session["csrf_token"]
         response = client.post(url.path, data={"token": token, "csrf_token": csrf})
-        self.assertEqual(response.location, "/account")
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.location, "http://localhost/")
         with client.session_transaction() as session:
             self.assertIn("user_id", session)
         self.assertEqual(app.test_client().get(link).status_code, 400)
+
+    def test_magic_link_returns_to_configured_https_home(self):
+        base = "https://example.org/"
+        app = self.make_app(RESEND_API_KEY="re_test", PUBLIC_BASE_URL=base)
+        with patch("siteapp.mailer.send_email", return_value=True) as send:
+            self.request_sign_in(app)
+        link = send.call_args.args[2].splitlines()[2]
+        self.assertTrue(link.startswith(base + "email-link?"))
+        client = app.test_client()
+        self.assertEqual(client.get(link).status_code, 200)
+        with client.session_transaction(base_url=base) as session:
+            csrf = session["csrf_token"]
+        token = parse_qs(urlsplit(link).query)["token"][0]
+        response = client.post("/email-link", base_url=base, data={
+            "token": token, "csrf_token": csrf, "next": "https://other.example/"
+        })
+        self.assertEqual(response.location, base)
+        with client.session_transaction(base_url=base) as session:
+            self.assertEqual(session["user_id"], 1)
 
     def test_failed_delivery_leaves_no_login_token(self):
         app = self.make_app(RESEND_API_KEY="re_test")

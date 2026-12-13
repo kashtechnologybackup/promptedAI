@@ -57,6 +57,9 @@ def generate_text(app, instructions, user_input, max_tokens, *, output_format=No
     try:
         with urlopen(outbound, timeout=35, context=ssl.create_default_context(cafile=certifi.where())) as response:
             result = json.loads(response.read(1_000_000).decode("utf-8"))
+        if result.get("status") == "incomplete":
+            app.logger.warning("OpenAI response was incomplete")
+            return None
         text_parts = [
             part.get("text", "")
             for item in result.get("output", [])

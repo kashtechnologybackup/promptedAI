@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from flask import Flask, g, request, session
 from hmac import compare_digest
 
-from .constants import PREMIUM_MONTHLY_USD
+from .constants import PREMIUM_MONTHLY_USD, SUBSCRIPTION_TERMS_VERSION
 from .db import close_db, get_db, init_db
 from .avatars import AVATAR_OPTIONS
 from .security import csrf_token
@@ -82,6 +82,7 @@ def create_app():
         RESEND_USE_HTTPS=os.environ.get("RENDER") == "true",
         RESEND_API_KEY=os.environ.get("RESEND_API_KEY", "").strip(),
         RESEND_FROM=os.environ.get("RESEND_FROM", "").strip() or "PromptedAI <onboarding@resend.dev>",
+        PRIVACY_CONTACT_EMAIL=os.environ.get("PRIVACY_CONTACT_EMAIL", "").strip(),
         ADMIN_NOTIFICATION_EMAIL=os.environ.get("ADMIN_NOTIFICATION_EMAIL", "").strip(),
         STRIPE_SECRET_KEY=os.environ.get("STRIPE_SECRET_KEY"),
         STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET"),
@@ -159,6 +160,7 @@ def create_app():
     @app.context_processor
     def inject_template_helpers():
         return {
+            "terms_version": SUBSCRIPTION_TERMS_VERSION,
             "premium_price": f"${PREMIUM_MONTHLY_USD}",
             "csrf_token": csrf_token,
             "current_user": lambda: getattr(g, "user", None),

@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% if selected_folder %}{{ selected_folder.name }} · {% endif %}Saved Projects | PromptedAI</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=29) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='library.css', v=2) }}">
     <script defer src="{{ url_for('static', filename='library.js', v=2) }}"></script>
     <script defer src="{{ url_for('static', filename='feed.js', v=2) }}"></script>
@@ -19,7 +19,7 @@
       <section class="saved-prompts-card">
         <header class="comment-header">
           <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>
-          <nav aria-label="Saved prompt navigation"><a class="nav-generator" href="{{ url_for('prompt_generator') }}"><span aria-hidden="true">✦</span> Prompt Generator</a><a href="{{ url_for('feed') }}">Feed</a><a href="{{ url_for('account') }}">Account</a></nav>
+          <nav aria-label="Saved prompt navigation"><a href="{{ url_for('project_guide') }}">App building guide</a><a class="nav-generator" href="{{ url_for('prompt_generator') }}"><span aria-hidden="true">✦</span> Prompt Generator</a><a href="{{ url_for('feed') }}">Feed</a><a href="{{ url_for('account') }}">Account</a></nav>
         </header>
         <div class="library-top">
           {% if selected_folder %}
@@ -94,10 +94,29 @@
                   <span>{{ folder.category }} · {{ project_items|length }} of {{ project_prompt_limit }} prompts · {{ 'Public' if folder.is_public else 'Private' }}</span>
                 </div>
                 {% if not selected_folder %}<a href="{{ url_for('saved_prompts', folder=folder.id) }}">Open project →</a>{% endif %}
+                {% if project_items %}
+                  <a class="library-add" href="{{ url_for('export_project', folder_id=folder.id) }}">Export project ↓</a>
+                {% endif %}
                 {% if project_items|length < project_prompt_limit %}
                   <a class="library-add" href="{{ url_for('saved_prompts', add_prompt=1, folder=folder.id, _anchor='prompt-editor') }}">+ Add prompt</a>
                 {% endif %}
               </div>
+              {% if project_items or folder.is_public %}
+                <details class="project-share">
+                  <summary>{{ 'Shared on Feed · Manage' if folder.feed_shared_at else 'Share on Feed' if project_items else 'Manage visibility' }}</summary>
+                  <p>Sharing makes “{{ folder.name }}” public on the Feed, in Projects and on your profile. Anyone can read your own prompts, including future edits and additions. Review them for private details first.</p>
+                  <form method="post" action="{{ url_for('share_project', folder_id=folder.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if project_items and not folder.feed_shared_at %}
+                      <button class="button" name="action" value="share">Confirm and share</button>
+                    {% endif %}
+                    {% if folder.is_public %}
+                      <a href="{{ url_for('public_projects', _anchor='project-' ~ folder.id) }}">View public project →</a>
+                      <button class="button" name="action" value="private">Make private</button>
+                    {% endif %}
+                  </form>
+                </details>
+              {% endif %}
               {% if selected_folder %}
             {% if editing_project_prompt or request.args.get('add_prompt') == '1' or selected_project_prompt_count >= project_prompt_limit %}
             <section class="project-own-prompts" id="prompt-editor" aria-labelledby="own-prompts-title">

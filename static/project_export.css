@@ -1,0 +1,12 @@
+body.export-page { grid-template-columns: minmax(0, 1fr); }
+.export-page main { max-width: 810px; overflow-wrap: anywhere; }
+.export-page .eyebrow { margin: 28px 0 8px; }
+.export-page h1, .export-page h2 { margin: 0; letter-spacing: -.035em; }
+.export-page .panel { margin-top: 22px; padding: clamp(16px, 4vw, 30px); }
+.export-page section p { color: #c1bfd0; line-height: 1.6; font-size: 15px; }
+.export-page pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0d0f16; padding: 16px; border-radius: 12px; font: 15px/1.6 system-ui; }
+.export-page pre:not(#result) { max-height: 42vh; overflow: auto; }
+.export-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.export-page .button[hidden] { display: none; }
+.export-page .project-copy, .export-page .send-ai-button { background: #91e5de12; color: var(--cyan); border: 1px solid #91e5de44; }
+@media (max-width: 520px) { .export-page .button { width: 100%; } }

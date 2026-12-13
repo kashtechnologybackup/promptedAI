@@ -68,6 +68,26 @@ def register_site_routes(app):
             tools_by_slug=tools_by_slug,
         )
 
+    @app.get("/project-guide")
+    def project_guide():
+        return render_template("project_guide.html", tools_by_slug=tools_by_slug)
+
+    @app.get("/subscription-terms")
+    def subscription_terms():
+        return render_template("legal.html", title="Subscription Terms")
+
+    @app.get("/privacy")
+    def privacy():
+        return render_template("legal.html", title="Privacy Policy")
+
+    @app.get("/data-usage")
+    def data_usage():
+        return render_template("legal.html", title="Data Usage Policy")
+
+    @app.get("/your-data")
+    def your_data():
+        return render_template("legal.html", title="Your Data")
+
     @app.get("/ads.txt")
     def ads_txt():
         client_id = app.config.get("ADSENSE_CLIENT_ID", "")

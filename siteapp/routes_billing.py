@@ -1,9 +1,11 @@
 """Stripe Checkout, customer portal, and signed subscription webhooks."""
 
+from datetime import datetime, timezone
+
 import stripe
 from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
-from .constants import PREMIUM_MONTHLY_USD
+from .constants import PREMIUM_MONTHLY_USD, SUBSCRIPTION_TERMS_VERSION
 from .db import get_db
 from .mailer import send_email
 
@@ -61,6 +63,15 @@ def register_billing_routes(app):
             g.user["subscription_status"] or "").casefold() in {"active", "trialing"}:
             return redirect(url_for("subscription"))
 
+        if request.form.get("subscription_terms") != SUBSCRIPTION_TERMS_VERSION:
+            flash("Review and accept the current Subscription Terms before checkout.", "error")
+            return redirect(url_for("subscription"))
+        consent = {
+            "user_id": str(g.user["id"]),
+            "terms_version": SUBSCRIPTION_TERMS_VERSION,
+            "terms_accepted_at": datetime.now(timezone.utc).isoformat(),
+            "monthly_usd": str(PREMIUM_MONTHLY_USD),
+        }
         client = stripe_client()
         price_id = app.config.get("STRIPE_PREMIUM_PRICE_ID")
         if client is None or not price_id:
@@ -88,8 +99,8 @@ def register_billing_routes(app):
                 "success_url": origin + url_for("subscription") + "?checkout=success&session_id={CHECKOUT_SESSION_ID}",
                 "cancel_url": origin + url_for("subscription") + "?checkout=cancelled",
                 "client_reference_id": str(user["id"]),
-                "metadata": {"user_id": str(user["id"])},
-                "subscription_data": {"metadata": {"user_id": str(user["id"])}},
+                "metadata": consent,
+                "subscription_data": {"metadata": consent},
             }
             if user["stripe_customer_id"]:
                 params["customer"] = user["stripe_customer_id"]

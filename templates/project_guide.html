@@ -1,0 +1,89 @@
+{% macro step(number, title, instruction, prompt, check) %}
+  <li class="project-step-content">
+    <h3><span>{{ number }}</span>{{ title }}</h3>
+    <p>{{ instruction }}</p>
+    <div class="guide-example">
+      <p class="project-copy-text">{{ prompt }}</p>
+      <div class="guide-actions">
+        <button type="button" class="button project-copy">Copy prompt <span class="feed-copy-status" role="status"></span></button>
+        <button type="button" class="button send-ai-button" hidden>Send to AI ↗</button>
+      </div>
+    </div>
+    <p><strong>Before you move on</strong> · {{ check }}</p>
+  </li>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Build an app with Saved Projects | PromptedAI</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+    {% for file in ['styles.css', 'send_ai.css', 'project_guide.css'] %}
+      <link rel="stylesheet" href="{{ url_for('static', filename=file) }}">
+    {% endfor %}
+    {% for file in ['feed.js', 'send_ai.js', 'project_guide.js'] %}
+      <script defer src="{{ url_for('static', filename=file) }}"></script>
+    {% endfor %}
+  </head>
+  <body class="guide-page">
+    <main>
+      <header class="comment-header">
+        <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span>Prompted<span class="brand-accent">AI</span></a>
+        <a href="{{ url_for('saved_prompts') }}">Saved Projects →</a>
+      </header>
+      <section class="guide-intro">
+        <div>
+          <p class="eyebrow">Project guide · Four prompts</p>
+          <h1>Bring your app idea to life</h1>
+          <p>Build a packing list you can use on your phone. Keep the instructions in Saved Projects, use a coding assistant to write the app, then run it in your browser.</p>
+          <a href="#setup">Start the guide ↓</a>
+        </div>
+        <div class="packing-demo">
+          <p class="eyebrow">Try the example</p>
+          <h2>Weekend bag</h2>
+          <p id="packed" role="status">1 of 3 packed</p>
+          <progress value="1" max="3" aria-label="Packing progress"></progress>
+          {% for item in ['Phone charger', 'Toothbrush', 'Rain jacket'] %}
+            <label><input type="checkbox" {% if loop.first %}checked{% endif %}> <span>{{ item }}</span></label>
+          {% endfor %}
+          <small>Tap an item to pack it. This preview resets on reload.</small>
+        </div>
+      </section>
+      <section id="setup">
+        <h2>Set up your project</h2>
+        <p>Sign in and open <a href="{{ url_for('saved_prompts') }}">Saved Projects</a>. Choose <strong>New project</strong>, name it “Weekend bag” and select Coding. Leave publishing unchecked, then choose <strong>Create project</strong>. If you already have a private project, you can use it instead.</p>
+        <p>For each step below, select <strong>Copy prompt</strong>. Open your project, choose <strong>+ Add prompt</strong>, use the step heading as the title and paste the text. Select <strong>Add prompt to project</strong>. Use the arrows to keep the steps in order.</p>
+        <p>From each saved card, select <strong>Send to AI</strong>, choose a coding assistant and paste the copied prompt into the chat. Send one step at a time in the same conversation so the assistant can refer to its earlier work. Keep your code in a separate file.</p>
+      </section>
+      <ol class="guide-steps">
+        {{ step(1, "Define the first version",
+          "Start with one person and one task. For a different app, replace the traveler and packing list with your own audience and goal.",
+          "I’m building Weekend bag for someone packing for a two-day trip. They need to add items, check them off and see what’s left. Write a one-screen plan with three acceptance tests. Keep it usable without a login. Wait for my approval before writing code.",
+          "Read the plan. Remove anything you would not need to pack for your next trip.") }}
+        {{ step(2, "Sketch the screen",
+          "Decide where the controls go before generating code.",
+          "Show me a text sketch of Weekend bag at 320 pixels wide. Include a packed count, progress bar, labeled input, Add button and checklist. Start with Phone charger, Toothbrush and Rain jacket. Explain what happens if I add an empty item.",
+          "Check that you can tell how to add an item and undo a check mark.") }}
+        {{ step(3, "Build a working file",
+          "Ask for one self-contained file so you can try the app without installing extra tools.",
+          "Build the approved design as one complete index.html file with inline CSS and JavaScript. Use native labeled checkboxes, a progress bar and an accessible live count. Ignore blank items, insert names as plain text and allow unchecking. Keep the list in memory for this session. Use no external scripts or network requests. Return the complete file in one code block.",
+          "Review the code. Copy only the code into a plain-text file named index.html, save it and open it in your browser. Keep a backup before making changes.") }}
+        {{ step(4, "Test and refine",
+          "Try the checks below yourself. If anything fails, tell the assistant what you did and what you saw.",
+          "Review the latest Weekend bag file. Check that adding Socks increases the total by one, checking it updates the packed count, and unchecking it restores the old count. Check blank entries, long names and keyboard navigation. Fix any issues and return the complete updated file. Tell me which tests I still need to run in a browser.",
+          "Repeat the checks in your browser at phone width. Refresh the page and confirm that the original list returns.") }}
+      </ol>
+      <section class="guide-finish">
+        <h2>Combine all four prompts</h2>
+        <p>Open <strong>Export project</strong> in Saved Projects. Review the combined prompt and choose <strong>Generate result</strong> to request a single draft. Alternatively, download the text file or use <strong>Send to AI</strong> with your coding assistant. Save the finished code separately and test it before sharing.</p>
+        <h2>Share the app or the prompts</h2>
+        <p>To share the working app, upload the reviewed <strong>index.html</strong> to a static website host, then open the public link on your phone. Check the file for private information before publishing.</p>
+        <p>To share how you built it, review every prompt in Saved Projects, select <strong>Share on Feed</strong> and choose <strong>Confirm and share</strong>. To stop sharing, open <strong>Shared on Feed · Manage</strong> and choose <strong>Make private</strong>. This publishes the prompt sequence. Your app file stays wherever you hosted it.</p>
+        <a class="button" href="{{ url_for('saved_prompts') }}">Open Saved Projects →</a>
+      </section>
+    </main>
+    {% include '_send_ai.html' %}
+    {% include '_beta.html' %}
+  </body>
+</html>

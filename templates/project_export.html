@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Export {{ folder.name }} | PromptedAI</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+    {% for file in ['styles.css', 'send_ai.css', 'project_export.css'] %}
+      <link rel="stylesheet" href="{{ url_for('static', filename=file) }}">
+    {% endfor %}
+    {% for file in ['feed.js', 'send_ai.js', 'project_export.js'] %}
+      <script defer src="{{ url_for('static', filename=file) }}"></script>
+    {% endfor %}
+  </head>
+  <body class="export-page">
+    <main class="page">
+      <a class="back-link" href="{{ url_for('saved_prompts', folder=folder.id) }}">← Back to project</a>
+      <p class="eyebrow">Export project · {{ count }} {{ 'prompt' if count == 1 else 'prompts' }}</p>
+      <h1>{{ folder.name }}</h1>
+      {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+      {% if result %}
+        <section class="panel project-step-content">
+          <h2>Generated result</h2>
+          <p>Save this draft before leaving. Review and test any code before running or publishing it.</p>
+          <pre class="project-copy-text" id="result">{{ result }}</pre>
+          <div class="export-actions">
+            <button class="button project-copy" type="button">Copy result <span role="status" class="feed-copy-status"></span></button>
+            <button class="button" type="button" id="download-result" hidden>Download result (.txt)</button>
+          </div>
+        </section>
+      {% endif %}
+      <section class="panel project-step-content">
+        <h2>Combined prompt</h2>
+        <p>Includes every saved step in project order. Review the text for sensitive details before sharing. Downloading or copying uses no AI tries.</p>
+        <pre class="project-copy-text" tabindex="0">{{ brief }}</pre>
+        <div class="export-actions">
+          <a class="button" href="{{ url_for('export_project', folder_id=folder.id, download='txt') }}">Download (.txt)</a>
+          <button class="button project-copy" type="button">Copy all <span class="feed-copy-status" role="status"></span></button>
+          <button class="button send-ai-button" type="button" hidden>Send to AI ↗</button>
+        </div>
+      </section>
+      {% if not result %}
+        <section class="panel">
+          <h2>Generate one result</h2>
+          {% if not available %}
+            <p>Generation is unavailable here. Choose Send to AI to paste the combined prompt into another tool.</p>
+          {% elif remaining == 0 %}
+            <p>You’ve used today’s AI tries. You can still download or copy the combined prompt.</p>
+          {% else %}
+            <p>This sends the full combined prompt to OpenAI to create one draft. {% if remaining is not none %}A successful result uses one of your {{ remaining }} remaining daily tries.{% endif %}</p>
+            <form method="post" id="generate-project">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="digest" value="{{ digest }}">
+              <input type="hidden" name="generation_id" value="{{ generation_id }}">
+              <button class="button" type="submit">Generate result ✦</button>
+            </form>
+          {% endif %}
+        </section>
+      {% endif %}
+    </main>
+    {% include '_send_ai.html' %}
+    {% include '_beta.html' %}
+  </body>
+</html>

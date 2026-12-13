@@ -1,0 +1,27 @@
+body.guide-page { grid-template-columns: minmax(0, 1fr); }
+.guide-page main { width: min(100%, 920px); color: #cbcbd9; line-height: 1.65; }
+.guide-page a:not(.brand, .button) { color: var(--cyan); text-underline-offset: 4px; }
+.guide-page header { flex-wrap: wrap; font-size: 14px; }
+.guide-page :is(h1,h2,h3) { margin: 0; line-height: 1.15; letter-spacing: -.035em; color: var(--text); }
+.guide-page h1 { font-size: clamp(35px, 6vw, 62px); }
+.guide-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(235px, .7fr); align-items: center; gap: 30px; padding: clamp(20px, 4vw, 46px); border-radius: 24px; background: linear-gradient(125deg,#241f3c,#13272b); }
+.packing-demo, .guide-example { background: #12141e; border: 1px solid #ffffff20; padding: 20px; border-radius: 16px; }
+.packing-demo #packed { margin: 8px 0 0; color: var(--cyan); }
+.packing-demo progress { width: 100%; height: 10px; accent-color: var(--cyan); }
+.packing-demo label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.packing-demo input { width: 19px; height: 19px; accent-color: var(--cyan); }
+.packing-demo input:checked + span { text-decoration: line-through; color: var(--muted); }
+.packing-demo small { display: block; margin-top: 10px; color: #abaabc; }
+#setup, .guide-steps, .guide-finish { max-width: 720px; margin: 38px auto; padding: 0; list-style: none; }
+.guide-steps li { padding-top: 28px; margin-top: 30px; border-top: 1px solid var(--line); }
+.guide-steps h3 { display: flex; gap: 12px; align-items: center; font-size: 23px; }
+.guide-steps h3 span { border-radius: 50%; background: #b19aff20; color: #cec1ff; text-align: center; flex: 0 0 36px; line-height: 36px; }
+.guide-example p { margin: 0 0 18px; color: #e3e1ef; }
+.guide-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.guide-actions .feed-copy-status { color: #252141; }
+.guide-actions .send-ai-button { background: transparent; color: var(--cyan); border: 1px solid #91e5de60; }
+.guide-finish { padding: 24px; border-radius: 16px; background: #91e5de0b; }
+@media (max-width: 660px) {
+  .guide-intro { grid-template-columns: minmax(0, 1fr); }
+  .guide-actions button { width: 100%; }
+}

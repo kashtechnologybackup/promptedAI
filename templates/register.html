@@ -21,6 +21,7 @@
         <label for="password">Password</label><input id="password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
         <p class="field-hint">Use at least 12 characters. A password manager can create one for you.</p>
         <label for="confirm-password">Confirm password</label><input id="confirm-password" name="confirm_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        <p class="field-hint">Read our <a href="{{ url_for('privacy') }}">Privacy Policy</a> and <a href="{{ url_for('data_usage') }}">Data Usage Policy</a>. Learn how to manage <a href="{{ url_for('your_data') }}">Your Data</a>.</p>
         <button class="button submit" type="submit">Create account <span aria-hidden="true">→</span></button>
       </form>
       <a class="back-link" href="{{ url_for('login') }}">Already registered? Sign in</a>

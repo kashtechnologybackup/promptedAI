@@ -114,3 +114,7 @@ export PUBLIC_BASE_URL='https://your-domain.example'
 ```
 
 In Stripe Workbench, add a webhook endpoint at `https://your-domain.example/stripe/webhook` and subscribe it to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`. For local development, Stripe CLI can forward those events to `http://127.0.0.1:5001/stripe/webhook`. Configure the Stripe customer portal in Stripe Dashboard if subscribers should manage or cancel their plans. Never put secret keys in source code or commit them.
+
+## Privacy pages
+
+Review /privacy, /data-usage and /your-data before launch. Set PRIVACY_CONTACT_EMAIL to a monitored, public-facing mailbox for privacy requests. The site never substitutes the private admin notification address. Review the notices when changing service providers, data retention, or advertising settings.

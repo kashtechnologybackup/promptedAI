@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <title>{{ title }} | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page legal-page">
+      <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span>Prompted<span class="brand-accent">AI</span></a>
+      <article class="panel">
+        <p class="eyebrow">Kash Technology LLC · Updated December 13, 2026</p>
+        <h1 class="admin-title">{{ title }}</h1>
+        {% if request.endpoint == 'subscription_terms' %}
+          {% include '_subscription_terms.html' %}
+        {% elif request.endpoint == 'data_usage' %}
+          {% include '_data_usage.html' %}
+        {% elif request.endpoint == 'privacy' %}
+          <p>Kash Technology LLC operates PromptedAI. This policy explains what we collect when you use the site and how to <a href="{{ url_for('your_data') }}">manage your data</a>.</p>
+          <h2>Account and activity</h2>
+          <p>We store your username, email address, password hash, verification status and membership details to manage your account. We use sign-in and verification records, activity times and a keyed hash of your IP address to limit abuse. We record generation attempts to apply daily limits.</p>
+          <h2>Prompts and visibility</h2>
+          <p>We store the projects, prompts, planner notes, comments, ratings and tool suggestions you save or submit. Your username, profile, featured prompts and published projects can be public. Feed posts and comments are shared with other users. Private projects and planner notes are outside your public profile.</p>
+          <h2>AI and external tools</h2>
+          <p>When the generator uses OpenAI, we send your idea and extra details to OpenAI to create prompt cards. The app requests that OpenAI disable response storage. The usage counter records attempts without saving the text. Saving a card adds it to your project.</p>
+          <p>Send to AI copies the prompt to your clipboard when permitted. You decide whether to paste and submit it on the other site. That service’s own privacy policy applies. Leave passwords and sensitive personal details out of prompts.</p>
+          <h2>Hosting, email and billing</h2>
+          <p>Render hosts the production app. Cloudflare provides domain services. Resend processes email addresses and messages for verification, sign-in and payment notifications. Stripe handles checkout and payment details. We keep Stripe customer and subscription identifiers, billing status and renewal dates, and retrieve invoice history from Stripe. Payment notifications include your account email and payment details such as the amount and invoice ID.</p>
+          <h2>Cookies and browser storage</h2>
+          <p>A session cookie keeps you signed in and helps protect forms. Your browser stores sound preferences and when you dismiss the Premium offer. Clearing site data can sign you out and reset these choices.</p>
+          {% if adsense_client_id %}
+            <p>Google AdSense may use cookies and process device and browsing information on pages with ads. Learn <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from partner sites</a>.</p>
+          {% endif %}
+        {% else %}
+          <p>Use these account controls to review what you’ve saved, change what others can see and remove content. Sign in to use the controls.</p>
+          <h2>Update your profile</h2>
+          <p>Open <a href="{{ url_for('settings') }}">Settings</a> to change your username, email, avatar, bio and featured prompts. Clear a featured prompt’s title and text together to remove it from your profile.</p>
+          <h2>Manage your prompts</h2>
+          <p>In <a href="{{ url_for('saved_prompts') }}">Saved Projects</a>, open a project to edit or delete prompts. Under Project settings, clear the public sharing option and save to make the project private. Removing a saved Feed post leaves the original post in the Feed.</p>
+          <p>Open the <a href="{{ url_for('planner') }}">Tool planner</a> to edit or delete your notes and saved prompts. Removing content here cannot remove copies you submitted to another service.</p>
+          <h2>Review billing</h2>
+          <p>Visit <a href="{{ url_for('subscription') }}">Subscription &amp; billing</a> to review payment history or stop renewal. Canceling Premium keeps your account and saved content.</p>
+          <p>Read the <a href="{{ url_for('privacy') }}">Privacy Policy</a> for details about the services that process your information.</p>
+        {% endif %}
+        {% if request.endpoint != 'subscription_terms' %}
+        <h2>How long data stays</h2>
+        <p>Email links expire after 15 minutes. Verify a new account or changed email within 24 hours. The app automatically deletes unverified accounts after their verification deadline, including associated projects. Verified accounts and saved content have no automatic expiration. Service providers may retain separate records.</p>
+        {% if config.PRIVACY_CONTACT_EMAIL %}
+          <h2>Privacy requests</h2>
+          <p>For questions, a copy of your data, corrections or account deletion, email <a href="mailto:{{ config.PRIVACY_CONTACT_EMAIL }}">{{ config.PRIVACY_CONTACT_EMAIL }}</a> from your account address. Never send a password or sign-in link.</p>
+        {% endif %}
+        {% endif %}
+      </article>
+      <a class="back-link" href="{{ url_for('home') }}">← Back to PromptedAI</a>
+    </main>
+    {% include '_beta.html' %}
+  </body>
+</html>
