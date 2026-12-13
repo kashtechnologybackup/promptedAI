@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Email sign-in link | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page auth-page"><section class="panel auth-card">
+      {% if submitted %}
+        <p class="eyebrow">Passwordless sign-in</p><h1 class="admin-title">Request received</h1>
+        <p class="admin-copy">We only send sign-in links to verified email addresses on existing accounts. If yours is verified, check your inbox. Links expire in 15 minutes.</p>
+      {% else %}
+        <p class="eyebrow">Passwordless sign-in</p><h1 class="admin-title">Email me a link</h1>
+        <p class="admin-copy">Enter the verified email address on your account. We’ll send a one-time sign-in link.</p>
+        <form method="post" action="{{ url_for('magic_link') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required autofocus>
+          <button class="button submit" type="submit">Send sign-in link</button>
+        </form>
+      {% endif %}
+      <a class="back-link" href="{{ url_for('login') }}">← Back to password sign-in</a>
+    </section></main>
+    {% include '_beta.html' %}
+  </body>
+</html>

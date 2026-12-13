@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="refresh" content="3;url={{ checkout_url }}">
+    <title>Continue to Checkout | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page auth-page">
+      <section class="panel auth-card">
+        <p class="eyebrow">Secure checkout</p>
+        <h1 class="admin-title">Continue to Stripe</h1>
+        <p class="admin-copy">Your checkout session is ready. We’re redirecting you to Stripe. If you don’t move automatically, use the button below.</p>
+        <a class="button submit" href="{{ checkout_url }}">Continue to secure checkout</a>
+        <p><a class="back-link" href="{{ url_for('subscription') }}">Return to subscription</a></p>
+      </section>
+    </main>
+    {% include '_beta.html' %}
+  </body>
+</html>

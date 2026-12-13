@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Suggest an AI tool | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
+  </head>
+  <body>
+    <main class="site-shell request-page">
+      <header class="comment-header">
+        <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>
+        <nav aria-label="Account navigation">
+          <a href="{{ url_for('home') }}#tools">All tools</a>
+          <a href="{{ url_for('account') }}">{{ current_user().username }}{% if current_user().subscription_plan|lower == 'premium' and current_user().subscription_status|lower in ['active', 'trialing'] %}<span class="premium-badge">Premium</span>{% endif %}</a>
+        </nav>
+      </header>
+      <section class="panel auth-card request-panel">
+        <p class="eyebrow">Help grow the directory</p>
+        <h1 class="admin-title">Suggest a tool</h1>
+        <p class="admin-copy">Tell us about an AI tool you’d like to see listed. Suggestions are sent to the admin for review.</p>
+        {% if has_paid_plan %}
+          <p class="request-usage">Your {{ current_user().subscription_plan|title }} plan includes additional suggestions.</p>
+        {% else %}
+          <p class="request-usage">Free plan: {{ request_count }} of 1 tool suggestion used.</p>
+        {% endif %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}
+        {% endwith %}
+        <form method="post" action="{{ url_for('request_tool') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="tool-name">Tool name</label>
+          <input id="tool-name" name="name" type="text" minlength="2" maxlength="100" required>
+          <label for="tool-website">Official website</label>
+          <input id="tool-website" name="website" type="url" maxlength="2048" placeholder="https://example.com" required>
+          <label for="tool-category">Category</label>
+          <select id="tool-category" name="category" required>
+            <option value="" disabled selected>Choose a category</option>
+            {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+          </select>
+          <label for="tool-reason">Why should it be added?</label>
+          <textarea id="tool-reason" name="reason" minlength="10" maxlength="1000" rows="5" placeholder="What does it help people do?" required></textarea>
+          <p class="field-hint">10–1,000 characters. Include a short reason for your suggestion.</p>
+          <button class="button submit" type="submit">Send suggestion <span aria-hidden="true">→</span></button>
+        </form>
+        <a class="back-link" href="{{ url_for('home') }}#tools">← Back to all tools</a>
+      </section>
+    </main>
+    {% include '_premium_offer.html' %}
+    {% include '_beta.html' %}
+  </body>
+</html>

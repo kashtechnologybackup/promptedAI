@@ -1,0 +1,74 @@
+/* Saved projects */
+body.library-page { padding: 0; background: #0e0f15; }
+.library-page [hidden] { display: none !important; }
+.saved-prompts-card { padding: 0 clamp(18px, 4vw, 72px) 40px; }
+.library-page .comment-header { padding: 22px 0; border-bottom: 1px solid var(--line); margin: 0; }
+.library-page .comment-header nav { gap: 22px; }
+.library-page .comment-header nav a { font-size: 14px; }
+.library-page a:hover { color: white; }
+.library-page :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.library-page svg { width: 18px; height: 18px; flex: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; fill: none; }
+.library-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 34px 0; }
+.library-page .admin-title { font-size: clamp(28px, 3vw, 40px); letter-spacing: -.04em; }
+.library-top p { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
+.library-search { width: min(100%, 360px); display: flex; gap: 12px; align-items: center; color: var(--muted); padding: 0 14px; border: 1px solid #323440; border-radius: 12px; background: #171820; }
+.library-search:focus-within { border-color: var(--purple); }
+.library-search input { min-width: 0; width: 100%; height: 46px; background: transparent; color: var(--text); border: 0; outline: none !important; font: inherit; font-size: 14px; }
+.library-layout { display: grid; grid-template-columns: clamp(224px, 20vw, 292px) minmax(0, 1fr); gap: clamp(24px, 3vw, 52px); }
+.library-layout aside { min-width: 0; border-right: 1px solid var(--line); padding-right: 20px; }
+.library-page .create-prompt-folder { background: none; border: none; margin: 0; padding: 0; }
+.create-prompt-folder #folder-create-title { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+.library-page .library-toggle > summary, .library-page .library-add { background: #c0acff; color: #1b1234; border: 0; border-radius: 10px; padding: 12px 16px; font-size: 14px; cursor: pointer; }
+.library-page .library-toggle > summary:hover, .library-page .library-add:hover { background: #d3c4ff; color: #17112a; }
+.create-prompt-folder summary { width: 100%; justify-content: center; }
+.library-page .prompt-folder-tabs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.library-page .prompt-folder-tabs a { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 11px 9px; border: none; border-radius: 9px; font-size: 14px; color: #c5c5d3; gap: 9px; background: none; }
+.library-page .prompt-folder-tabs a.active, .library-page .prompt-folder-tabs a:hover { color: #d6c9ff; background: #b19aff17; }
+.prompt-folder-tab-item svg { color: var(--purple); fill: #b19aff1a; }
+.library-page .prompt-folder-tabs a span { margin-left: auto; font-size: 12px; color: var(--muted); }
+.library-page .project-steps { margin: 0; border: 0; padding: 0; }
+.library-page .project-steps + .project-steps { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+.library-heading { font-size: 13px; gap: 18px; }
+.library-heading h2 { font-size: 23px; letter-spacing: -.03em; margin-bottom: 6px; }
+.library-page .project-step-list { margin-top: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr)); gap: 18px; }
+.library-page .project-step-card { position: relative; padding: 21px; display: flex; flex-direction: column; border: 1px solid #30313d; background: #191a24; border-radius: 16px; }
+.library-page .project-step-card:hover { border-color: #514863; }
+.library-page .project-step-content { flex: 1; }
+.library-page .project-step-number { position: absolute; right: 19px; top: 19px; background: #242632; color: #bdbbcf; border: 0; border-radius: 8px; font-size: 12px; }
+.library-page .saved-prompt-meta { padding-right: 34px; font-size: 12px; gap: 8px; }
+.library-page .saved-prompt-meta strong { width: 100%; color: var(--text); font-size: 17px; line-height: 1.4; letter-spacing: -.015em; }
+.library-page .saved-prompt-meta span { font-size: 11px; }
+.library-page .project-copy-text { margin: 18px 0 24px; font-size: 15px; color: #cbcbd8; line-height: 1.65; }
+.library-page .saved-prompt-actions { justify-content: flex-start; padding-top: 14px; gap: 8px; }
+.library-page .project-copy, .library-page .edit-project-prompt { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; min-height: 38px; padding: 8px 10px; }
+.library-page .project-copy svg { width: 16px; }
+.library-page .edit-project-prompt { background: transparent; border-color: #ffffff25; color: #d5d4df; }
+.library-page .project-step-move button, .item-options summary { color: #bdbdcb; border-radius: 8px; border: 1px solid var(--line); font-size: 15px; background: transparent; min-height: 36px; width: 34px; }
+.item-options { position: relative; }
+.item-options summary { cursor: pointer; list-style: none; display: grid; place-items: center; }
+.item-options summary::-webkit-details-marker { display: none; }
+.item-options > div { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; border: 1px solid #434353; background: #22232f; box-shadow: 0 10px 30px #0006; padding: 8px; border-radius: 10px; z-index: 2; }
+.item-options > div a, .item-options > div button { display: block; font-size: 13px; padding: 10px; }
+.item-options > div a:hover, .item-options > div button:hover, .item-options summary:hover { background: #ffffff0d; }
+.library-page #prompt-editor { background: #191a24; border: 1px solid #b19aff55; padding: 22px; border-radius: 14px; overflow-wrap: anywhere; }
+.library-page .library-toggle form, .library-page .project-prompt-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.library-page form :is(input:not([type=checkbox]), textarea, select) { width: 100%; min-width: 0; font-size: 15px; padding: 10px; border-radius: 9px; }
+.library-page .library-toggle form label, .library-page .project-prompt-editor label, .library-page .project-limit-heading p, .library-page .project-limit-note, .library-page .delete-prompt-folder { font-size: 13px; line-height: 1.55; }
+.library-page .public-project-option input { flex: none; }
+.library-page .delete-prompt-folder { margin-top: 22px; overflow-wrap: anywhere; }
+.library-page .empty { padding: 36px 16px; text-align: center; border: 1px dashed #444455; border-radius: 14px; color: var(--muted); }
+@media (max-width: 800px) {
+  .library-layout { grid-template-columns: minmax(0, 1fr); }
+  .library-layout aside { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line); }
+  .library-page .prompt-folder-tabs { display: flex; margin: 12px 0 0; }
+  .library-page .prompt-folder-tabs a { flex: auto; }
+  .library-page .prompt-folder-tab-item { max-width: 100%; }
+  .library-top { padding: 24px 0; }
+  .library-search { width: 100%; }
+  .library-page .project-step-card { padding: 16px; }
+  .library-page .comment-header nav { gap: 15px; }
+  .library-page .comment-header nav a { font-size: 12px; }
+  .library-heading > div { width: 100%; }
+  .library-page .saved-prompt-actions { gap: 6px; }
+  .item-options > div { left: auto; right: 0; transform: none; }
+}

@@ -1,0 +1,10 @@
+{# Never render the original Feed title or text for a signed-out visitor. #}
+<a class="locked-feed-prompt" href="{{ url_for('login', next='feed') }}">
+  <span class="locked-feed-lines" aria-hidden="true">Explore a community prompt and try it with your favorite AI tool. Customize the details for your own project, then save the prompt to use again later.</span>
+  <span class="locked-feed-action">
+    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2M10 12v2"/>
+    </svg>
+    Sign in to read
+  </span>
+</a>

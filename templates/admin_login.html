@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin login | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page admin-page">
+      <section class="panel admin-card">
+        <p class="eyebrow">Private area</p>
+        <h1 class="admin-title">Admin login</h1>
+        <p class="admin-copy">Sign in to manage user accounts.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <p class="flash {{ category }}" role="status">{{ message }}</p>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% if configured %}
+          <form method="post" action="{{ url_for('admin_login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="password">Admin password</label>
+            <input id="password" name="password" type="password" required autocomplete="current-password" autofocus>
+            <button class="button submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+          </form>
+        {% else %}
+          <p class="setup-help">Admin access is not enabled yet. Set an <code>ADMIN_PASSWORD_HASH</code> environment variable, then restart the app.</p>
+        {% endif %}
+        <a class="back-link" href="{{ url_for('home') }}">← Back to the site</a>
+      </section>
+    </main>
+    {% include '_beta.html' %}
+  </body>
+</html>

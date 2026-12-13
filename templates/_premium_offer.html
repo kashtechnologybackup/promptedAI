@@ -1,0 +1,16 @@
+{% if current_user() and not (current_user().subscription_plan|lower == 'premium' and current_user().subscription_status|lower in ['active', 'trialing']) %}
+  <section class="premium-offer" id="premium-offer" data-user-id="{{ current_user().id }}" hidden aria-labelledby="premium-offer-title">
+    <button class="premium-offer-backdrop" type="button" data-premium-close aria-label="Close Premium offer"></button>
+    <div class="premium-offer-card" role="dialog" aria-modal="true" aria-describedby="premium-offer-description">
+      <button class="premium-offer-close" type="button" data-premium-close aria-label="Close">×</button>
+      <p class="eyebrow">Upgrade your PromptedAI account</p>
+      <h2 id="premium-offer-title">Get more with Premium</h2>
+      <p id="premium-offer-description">For $5/month, get unlimited AI prompt generations and Feed posts, up to 10 project folders with 20 prompts each, unlimited comments, and unlimited AI tool suggestions.</p>
+      <div class="premium-offer-actions">
+        <a class="button" href="{{ url_for('subscription') }}">Join Premium · $5/month <span aria-hidden="true">→</span></a>
+        <button class="premium-offer-later" type="button" data-premium-close>Maybe later</button>
+      </div>
+    </div>
+  </section>
+  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='premium_offer.js', v=1) }}" defer></script>
+{% endif %}

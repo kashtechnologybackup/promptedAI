@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create account | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page auth-page"><section class="panel auth-card">
+      <p class="eyebrow">Join the site</p><h1 class="admin-title">Create account</h1>
+      <p class="admin-copy">Choose a username, email address, and strong password to get started.</p>
+      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}{% endwith %}
+      <form method="post" action="{{ url_for('register') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="username">Username</label><input id="username" name="username" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required autofocus>
+        <p class="field-hint">3–32 letters, numbers, dots, dashes, or underscores.</p>
+        <label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+        <p class="field-hint">We’ll send a verification link. Verify within 24 hours or your account will be deleted.</p>
+        <label for="password">Password</label><input id="password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        <p class="field-hint">Use at least 12 characters. A password manager can create one for you.</p>
+        <label for="confirm-password">Confirm password</label><input id="confirm-password" name="confirm_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        <button class="button submit" type="submit">Create account <span aria-hidden="true">→</span></button>
+      </form>
+      <a class="back-link" href="{{ url_for('login') }}">Already registered? Sign in</a>
+      <a class="back-link" href="{{ url_for('home') }}">← Back to PromptedAI</a>
+    </section></main>
+    {% include '_beta.html' %}
+  </body>
+</html>

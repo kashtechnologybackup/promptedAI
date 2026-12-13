@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin dashboard | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=22) }}">
+  </head>
+  <body>
+    <main class="page admin-page admin-dashboard">
+      <section class="panel admin-card">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Admin area</p>
+            <h1 class="dashboard-title">Admin dashboard</h1>
+          </div>
+        </div>
+        <div class="admin-actions">
+          <a class="back-link" href="{{ url_for('home') }}">View website ↗</a>
+          <a class="button" href="{{ url_for('account') }}">Open Premium workspace →</a>
+          <form method="post" action="{{ url_for('admin_logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="logout-button" type="submit">Sign out</button>
+          </form>
+        </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}
+        {% endwith %}
+
+        <section class="admin-section" aria-labelledby="people-title">
+          <div class="admin-section-heading">
+            <h2 id="people-title">User accounts</h2>
+            <span class="note-count">{{ active_user_count }} active in the last 5 minutes</span>
+          </div>
+          <dl class="usage-summary">
+            <div><dt>Users</dt><dd>{{ people|length }}</dd></div>
+            <div><dt>Verified emails</dt><dd>{{ people|sum(attribute='email_verified') }}</dd></div>
+            <div><dt>Projects</dt><dd>{{ people|sum(attribute='project_count') }}</dd></div>
+            <div><dt>Saved prompts</dt><dd>{{ people|sum(attribute='saved_count') }}</dd></div>
+          </dl>
+          {% if people %}
+            <p class="usage-key">Saved prompts include project prompts, Feed saves and Planner entries. Saving the same prompt in two folders counts twice.</p>
+            <ul class="people-list">
+              {% for person in people %}
+                <li class="person-row">
+                  <div class="person-info">
+                    <strong>{{ person.name }}</strong>
+                    <span>Joined {{ person.created_at[:10] }}</span>
+                    <span class="active-user-indicator {{ 'is-active' if person.is_active else '' }}">{{ 'Active recently' if person.is_active else 'Inactive' }}</span>
+                  </div>
+                  <span class="email-status {{ 'verified' if person.email_verified else 'unverified' }}">
+                    {{ 'Email verified' if person.email_verified else 'Email unverified' }}
+                  </span>
+                  <dl class="person-usage">
+                    <div><dt>Projects</dt><dd>{{ person.project_count }}</dd></div>
+                    <div><dt>Saved prompts</dt><dd>{{ person.saved_count }}</dd></div>
+                  </dl>
+                  <div class="save-breakdown">
+                    <span>Created in projects <b>{{ person.created_count }}</b></span>
+                    <span>Saved from Feed <b>{{ person.feed_count }}</b></span>
+                    <span>Planner <b>{{ person.planner_count }}</b></span>
+                  </div>
+                  <details class="delete-account">
+                    <summary>Delete account</summary>
+                    <form method="post" action="{{ url_for('admin_delete_user', user_id=person.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <p>This permanently deletes this user account.</p>
+                      <button class="danger-button" type="submit">Confirm delete</button>
+                    </form>
+                  </details>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty">No user accounts yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="admin-section" aria-labelledby="community-prompts-title">
+          <div class="admin-section-heading">
+            <h2 id="community-prompts-title">Community prompt feed</h2>
+            <span class="note-count">{{ community_prompts|length }} recent</span>
+          </div>
+          {% if community_prompts %}
+            <ul class="people-list tool-request-list">
+              {% for post in community_prompts %}
+                <li class="tool-request-row">
+                  <div class="tool-request-heading"><div><strong>{{ post.title }}</strong><span>{{ post.category }} · Posted by {{ post.author }} · {{ post.created_at[:16] }}{% if post.is_demo %} · Demo{% endif %}</span></div></div>
+                  <p>{{ post.prompt_text }}</p>
+                  <form method="post" action="{{ url_for('admin_delete_feed_post', post_id=post.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="danger-button" type="submit">Remove prompt</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty">No community prompts yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="admin-section" aria-labelledby="tool-requests-title">
+          <div class="admin-section-heading">
+            <h2 id="tool-requests-title">AI tool requests</h2>
+            <span class="note-count">{{ tool_requests|length }}</span>
+          </div>
+          {% if tool_requests %}
+            <ul class="people-list tool-request-list">
+              {% for suggestion in tool_requests %}
+                <li class="tool-request-row">
+                  <div class="tool-request-heading">
+                    <div><strong>{{ suggestion.tool_name }}</strong><span>{{ suggestion.category }} · suggested by {{ suggestion.requester }} · {{ suggestion.created_at[:10] }}</span></div>
+                    <span class="request-status {{ suggestion.status }}">{{ suggestion.status|title }}</span>
+                  </div>
+                  <a class="request-website" href="{{ suggestion.website }}" target="_blank" rel="noopener noreferrer">{{ suggestion.website }} ↗</a>
+                  <p>{{ suggestion.reason }}</p>
+                  {% if suggestion.status == 'pending' %}
+                    <form method="post" action="{{ url_for('admin_review_tool_request', request_id=suggestion.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="logout-button" type="submit">Mark reviewed</button>
+                    </form>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty">No AI tool suggestions yet.</p>
+          {% endif %}
+        </section>
+      </section>
+    </main>
+    {% include '_beta.html' %}
+  </body>
+</html>

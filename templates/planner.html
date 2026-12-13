@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tool planner | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=6) }}">
+  </head>
+  <body>
+    <main class="page auth-page planner-page">
+      <section class="panel auth-card planner-card">
+        <a class="button account-home-link" href="{{ url_for('home') }}">← Back to PromptedAI</a>
+        <p class="eyebrow">Your workspace</p>
+        <h1 class="admin-title">My tool planner</h1>
+        <p class="admin-copy">Keep private notes and reusable prompts organized by AI tool. Only you can see them.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}
+        {% endwith %}
+
+        <nav class="planner-tabs" aria-label="Planner sections">
+          <a class="{{ 'active' if active_tab == 'notes' else '' }}" href="{{ url_for('planner', tab='notes') }}" {% if active_tab == 'notes' %}aria-current="page"{% endif %}>Notes</a>
+          <a class="{{ 'active' if active_tab == 'prompts' else '' }}" href="{{ url_for('planner', tab='prompts') }}" {% if active_tab == 'prompts' %}aria-current="page"{% endif %}>Saved prompts</a>
+        </nav>
+
+        {% if active_tab == 'notes' %}
+        <section class="planner-editor" aria-labelledby="editor-title">
+          <h2 id="editor-title">{{ 'Edit note' if editing else 'Write a note' }}</h2>
+          <form method="post" action="{{ url_for('planner') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if editing %}<input type="hidden" name="note_id" value="{{ editing.id }}">{% endif %}
+            <label for="note-title">Title</label>
+            <input id="note-title" name="title" maxlength="120" value="{{ editing.title if editing else '' }}" placeholder="e.g. Ideas for using this tool" required>
+            <label for="note-tool">AI tool</label>
+            <select id="note-tool" name="tool_slug" required>
+              <option value="">Choose a tool</option>
+              {% for tool in tools %}
+                <option value="{{ tool.slug }}" {% if editing and editing.tool_slug == tool.slug %}selected{% endif %}>{{ tool.name }}</option>
+              {% endfor %}
+            </select>
+            <label for="note-body">Your notes</label>
+            <div class="editor-toolbar" role="toolbar" aria-label="Insert note sections">
+              <span>Insert section</span>
+              <button type="button" data-editor-target="note-body" data-insert-template="Summary: [write here]">Summary</button>
+              <button type="button" data-editor-target="note-body" data-insert-template="Ideas:\n- [write here]">Ideas</button>
+              <button type="button" data-editor-target="note-body" data-insert-template="Try next: [write here]">Try next</button>
+              <button class="editor-expand" type="button" data-editor-expand="note-body" aria-pressed="false">Focus editor</button>
+            </div>
+            <textarea class="planner-textarea" id="note-body" name="body" maxlength="10000" rows="8" placeholder="Write ideas, observations, or reminders for this tool…" aria-describedby="note-body-count" required>{{ editing.body if editing else '' }}</textarea>
+            <div class="editor-footer"><span>Plain text notes, saved privately to this account</span><output id="note-body-count" class="editor-count" aria-live="polite">0 / 10,000</output></div>
+            <div class="planner-form-actions">
+              <button class="button submit" type="submit">{{ 'Save changes' if editing else 'Save note' }}</button>
+              {% if editing %}<a class="back-link" href="{{ url_for('planner') }}">Cancel edit</a>{% endif %}
+            </div>
+          </form>
+        </section>
+
+        <section class="planner-notes" aria-labelledby="notes-title">
+          <div class="admin-section-heading"><h2 id="notes-title">Your notes</h2><span class="note-count">{{ note_count }} total</span></div>
+          {% if note_groups %}
+            {% for group in note_groups %}
+              <details class="planner-tool-group" open>
+                <summary>{{ group.tool.name }} <span>{{ group.notes|length }} note{{ '' if group.notes|length == 1 else 's' }}</span></summary>
+                <div class="planner-note-list">
+                  {% for note in group.notes %}
+                    <article class="planner-note">
+                      <div class="planner-note-heading"><h3>{{ note.title }}</h3><time>Updated {{ note.updated_at[:10] }}</time></div>
+                      <p>{{ note.body }}</p>
+                      <div class="planner-note-actions">
+                        <a class="logout-button" href="{{ url_for('planner', edit=note.id) }}">Edit</a>
+                        <form method="post" action="{{ url_for('planner') }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="action" value="delete">
+                          <input type="hidden" name="note_id" value="{{ note.id }}">
+                          <button class="danger-button" type="submit">Delete</button>
+                        </form>
+                      </div>
+                    </article>
+                  {% endfor %}
+                </div>
+              </details>
+            {% endfor %}
+          {% else %}
+            <p class="empty">No notes yet. Add your first note above.</p>
+          {% endif %}
+        </section>
+        {% else %}
+        <section class="planner-editor" aria-labelledby="prompt-editor-title">
+          <h2 id="prompt-editor-title">{{ 'Edit saved prompt' if editing_prompt else 'Save a prompt' }}</h2>
+          <p class="planner-editor-help">Save a reusable prompt under the AI tool you use for it. Select a prompt card below to copy its text.</p>
+          <form method="post" action="{{ url_for('planner', tab='prompts') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="save_prompt">
+            {% if editing_prompt %}<input type="hidden" name="prompt_id" value="{{ editing_prompt.id }}">{% endif %}
+            <label for="prompt-title">Prompt title</label>
+            <input id="prompt-title" name="prompt_title" maxlength="120" value="{{ editing_prompt.title if editing_prompt else '' }}" placeholder="e.g. Brainstorm video ideas" required>
+            <label for="prompt-tool">AI tool</label>
+            <select id="prompt-tool" name="prompt_tool_slug" required>
+              <option value="">Choose a tool</option>
+              {% for tool in tools %}
+                <option value="{{ tool.slug }}" {% if editing_prompt and editing_prompt.tool_slug == tool.slug %}selected{% endif %}>{{ tool.name }}</option>
+              {% endfor %}
+            </select>
+            <label for="prompt-text">Prompt text</label>
+            <div class="editor-toolbar" role="toolbar" aria-label="Build a prompt">
+              <span>Insert section</span>
+              <button type="button" data-editor-target="prompt-text" data-insert-template="Goal: [what should the AI do?]">Goal</button>
+              <button type="button" data-editor-target="prompt-text" data-insert-template="Context: [background information]">Context</button>
+              <button type="button" data-editor-target="prompt-text" data-insert-template="Instructions:\n- [specific instruction]">Instructions</button>
+              <button type="button" data-editor-target="prompt-text" data-insert-template="Output format: [list, table, steps, or other format]">Output</button>
+              <button class="editor-expand" type="button" data-editor-expand="prompt-text" aria-pressed="false">Focus editor</button>
+            </div>
+            <textarea class="planner-textarea" id="prompt-text" name="prompt_text" maxlength="5000" rows="7" placeholder="Write the prompt you want to save. Use [brackets] for details to fill in later…" aria-describedby="prompt-text-count" required>{{ editing_prompt.prompt_text if editing_prompt else '' }}</textarea>
+            <div class="editor-footer"><span>Prompts are private and copied as plain text</span><output id="prompt-text-count" class="editor-count" aria-live="polite">0 / 5,000</output></div>
+            <div class="planner-form-actions">
+              <button class="button submit" type="submit">{{ 'Update prompt' if editing_prompt else 'Save prompt' }}</button>
+              {% if editing_prompt %}<a class="back-link" href="{{ url_for('planner', tab='prompts') }}">Cancel edit</a>{% endif %}
+            </div>
+          </form>
+        </section>
+
+        <section class="planner-notes" aria-labelledby="saved-prompts-title">
+          <div class="admin-section-heading"><h2 id="saved-prompts-title">Saved prompts</h2><span class="note-count">{{ prompt_count }} total</span></div>
+          {% if prompt_groups %}
+            {% for group in prompt_groups %}
+              <details class="planner-tool-group" open>
+                <summary>{{ group.tool.name }} <span>{{ group.prompts|length }} prompt{{ '' if group.prompts|length == 1 else 's' }}</span></summary>
+                <div class="planner-note-list">
+                  {% for prompt in group.prompts %}
+                    <article class="planner-note saved-prompt">
+                      <div class="planner-note-heading"><h3>{{ prompt.title }}</h3><time>Updated {{ prompt.updated_at[:10] }}</time></div>
+                      <button class="saved-prompt-copy" type="button" aria-label="Copy prompt: {{ prompt.title }}">
+                        <span class="saved-prompt-text">{{ prompt.prompt_text }}</span>
+                        <span class="saved-prompt-copy-label" aria-live="polite">Click prompt to copy</span>
+                      </button>
+                      <div class="planner-note-actions">
+                        <a class="logout-button" href="{{ group.tool.website }}" target="_blank" rel="noopener noreferrer">Open {{ group.tool.name }} ↗</a>
+                        <a class="logout-button" href="{{ url_for('planner', tab='prompts', edit_prompt=prompt.id) }}">Edit</a>
+                        <form method="post" action="{{ url_for('planner', tab='prompts') }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="action" value="delete_prompt">
+                          <input type="hidden" name="prompt_id" value="{{ prompt.id }}">
+                          <button class="danger-button" type="submit">Delete</button>
+                        </form>
+                      </div>
+                    </article>
+                  {% endfor %}
+                </div>
+              </details>
+            {% endfor %}
+          {% else %}
+            <p class="empty">No saved prompts yet. Add your first prompt above.</p>
+          {% endif %}
+        </section>
+        {% endif %}
+      </section>
+    </main>
+    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='planner_editor.js', v=1) }}" defer></script>
+    {% if active_tab == 'prompts' %}<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='planner_prompts.js', v=1) }}" defer></script>{% endif %}
+    {% include '_beta.html' %}
+  </body>
+</html>

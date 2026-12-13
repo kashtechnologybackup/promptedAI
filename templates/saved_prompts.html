@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% if selected_folder %}{{ selected_folder.name }} · {% endif %}Saved Projects | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='library.css') }}">
+    <script defer src="{{ url_for('static', filename='library.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='feed.js', v=2) }}"></script>
+    {% if folders %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='send_ai.css') }}">
+    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js') }}" defer></script>
+  {% endif %}
+</head>
+  <body class="library-page">
+    <main class="saved-prompts-page">
+      <section class="saved-prompts-card">
+        <header class="comment-header">
+          <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>
+          <nav aria-label="Saved prompt navigation"><a class="nav-generator" href="{{ url_for('prompt_generator') }}"><span aria-hidden="true">✦</span> Prompt Generator</a><a href="{{ url_for('feed') }}">Feed</a><a href="{{ url_for('account') }}">Account</a></nav>
+        </header>
+        <div class="library-top">
+          {% if selected_folder %}
+            <a class="library-return" href="{{ url_for('saved_prompts') }}">← All saved projects</a>
+          {% else %}
+            <div>
+              <h1 class="admin-title">Saved Projects</h1>
+              <p>{{ folders|length }} of {{ folder_limit }} folders used · {{ folders|sum(attribute='prompt_count') }} saved prompts · {{ 'Premium' if is_premium else 'Basic' }} plan</p>
+            </div>
+          {% endif %}
+          {% if folders %}
+            <label class="library-search" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+              <input type="search" placeholder="Search prompts…" aria-label="Search prompts and projects">
+            </label>
+          {% endif %}
+        </div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}
+        {% endwith %}
+
+        {% if not selected_folder %}
+        <div class="library-layout">
+        <aside>
+        <section class="create-prompt-folder" aria-labelledby="folder-create-title">
+          <h2 id="folder-create-title">Projects</h2>
+          {% if folders|length < folder_limit %}
+            <details class="library-toggle">
+              <summary>New project</summary>
+            <form method="post" action="{{ url_for('create_prompt_folder') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label class="visually-hidden" for="new-prompt-folder">Project folder name</label>
+              <input id="new-prompt-folder" name="name" maxlength="50" placeholder="e.g. Writing ideas" required>
+              <label for="new-project-category">Project category</label>
+              <select id="new-project-category" name="category" required>{% for category in prompt_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select>
+              <label class="public-project-option"><input type="checkbox" name="is_public" value="1"> Publish this project publicly</label>
+              <button class="button submit" type="submit">Create project</button>
+            </form>
+            </details>
+          {% elif not is_premium %}
+            <p class="project-limit-note"><a href="{{ url_for('subscription') }}">Upgrade for more projects ↗</a></p>
+          {% endif %}
+        </section>
+
+          <nav class="prompt-folder-tabs" aria-label="Prompt folders">
+            <a class="{{ 'active' if not selected_folder else '' }}" href="{{ url_for('saved_prompts') }}">All projects</a>
+            {% for folder in folders %}
+              <div class="prompt-folder-tab-item">
+                <a class="{{ 'active' if selected_folder and selected_folder.id == folder.id else '' }}" href="{{ url_for('saved_prompts', folder=folder.id) }}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>{{ folder.name }} <span>{{ folder.prompt_count }}</span></a>
+                <div class="prompt-folder-reorder">
+                  {% if not loop.first %}<form method="post" action="{{ url_for('move_prompt_folder', folder_id=folder.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="direction" value="up"><button type="submit" aria-label="Move {{ folder.name }} up" title="Move up">↑</button></form>{% endif %}
+                  {% if not loop.last %}<form method="post" action="{{ url_for('move_prompt_folder', folder_id=folder.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="direction" value="down"><button type="submit" aria-label="Move {{ folder.name }} down" title="Move down">↓</button></form>{% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </nav>
+        </aside>
+        <div class="library-results">
+        {% endif %}
+        <p class="empty" id="no-matches" role="status" hidden>No matches. Try another title, tool, or phrase.</p>
+        {% if folders %}
+          {% for folder in visible_folders %}
+            {% set project_items = items_by_folder[folder.id] %}
+            <section class="project-steps" aria-labelledby="project-{{ folder.id }}">
+              <div class="library-heading">
+                <div>
+                  {% if selected_folder %}
+                    <h1 class="admin-title" id="project-{{ folder.id }}">{{ folder.name }}</h1>
+                  {% else %}
+                    <h2 id="project-{{ folder.id }}">{{ folder.name }}</h2>
+                  {% endif %}
+                  <span>{{ folder.category }} · {{ project_items|length }} of {{ project_prompt_limit }} prompts · {{ 'Public' if folder.is_public else 'Private' }}</span>
+                </div>
+                {% if not selected_folder %}<a href="{{ url_for('saved_prompts', folder=folder.id) }}">Open project →</a>{% endif %}
+                {% if project_items|length < project_prompt_limit %}
+                  <a class="library-add" href="{{ url_for('saved_prompts', add_prompt=1, folder=folder.id, _anchor='prompt-editor') }}">+ Add prompt</a>
+                {% endif %}
+              </div>
+              {% if selected_folder %}
+            {% if editing_project_prompt or request.args.get('add_prompt') == '1' or selected_project_prompt_count >= project_prompt_limit %}
+            <section class="project-own-prompts" id="prompt-editor" aria-labelledby="own-prompts-title">
+              <div class="project-limit-heading"><div><h2 id="own-prompts-title">{{ "Edit prompt" if editing_project_prompt else "Add prompt" }} · {{ selected_folder.name }}</h2><p>{{ selected_project_prompt_count }} of {{ project_prompt_limit }} prompts used · {{ 'Premium' if is_premium else 'Basic' }} plan. {{ "Changes are visible to everyone." if selected_folder.is_public else "Only you can see this project." }}</p></div></div>
+              {% if editing_project_prompt or selected_project_prompt_count < project_prompt_limit %}
+              <form class="project-prompt-editor" method="post" action="{{ url_for('save_project_prompt', folder_id=selected_folder.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if editing_project_prompt and editing_project_prompt.item_kind == 'feed' %}
+                  <input type="hidden" name="saved_feed_id" value="{{ editing_project_prompt.item_id }}">
+                  <p class="admin-copy">Saving replaces this project’s saved link with your edited copy. The original Feed post stays unchanged.{% if selected_folder.is_public %} Your edited copy will be public.{% endif %}</p>
+                {% elif editing_project_prompt %}
+                  <input type="hidden" name="project_prompt_id" value="{{ editing_project_prompt.item_id }}">
+                {% endif %}
+                <label for="project-prompt-title">Prompt title</label>
+                <input id="project-prompt-title" name="title" maxlength="80" value="{{ editing_project_prompt.title if editing_project_prompt else '' }}" placeholder="Give this prompt a title" required>
+                <label for="project-prompt-text">Prompt</label>
+                <textarea id="project-prompt-text" name="prompt_text" maxlength="1500" rows="5" placeholder="Write your prompt…" required>{{ editing_project_prompt.prompt_text if editing_project_prompt else '' }}</textarea>
+                <label for="project-prompt-tool">AI tool (optional)</label>
+                <select id="project-prompt-tool" name="tool_slug"><option value="">Any tool</option>{% for slug, tool in tools_by_slug.items() %}<option value="{{ slug }}" {% if editing_project_prompt and editing_project_prompt.tool_slug == slug %}selected{% endif %}>{{ tool.name }}</option>{% endfor %}</select>
+                <div class="project-prompt-editor-actions"><button class="button submit" type="submit">{{ 'Save changes' if editing_project_prompt else 'Add prompt to project' }}</button><a class="back-link" href="{{ url_for('saved_prompts', folder=selected_folder.id) }}">Cancel</a></div>
+              </form>
+              {% else %}{% if is_premium %}<p class="project-limit-note">This Premium project has reached its 20 prompt limit.</p>{% else %}<p class="project-limit-note">This Basic project has reached its 10 prompt limit. <a href="{{ url_for('subscription') }}">Upgrade to Premium</a> for up to 20 prompts.</p>{% endif %}{% endif %}
+            </section>
+            {% endif %}
+              {% endif %}
+              {% if project_items %}<div class="project-step-list">
+                {% for item in project_items %}
+                  <article class="project-step-card">
+                    <span class="project-step-number" aria-label="Step {{ loop.index }}">{{ loop.index }}</span>
+                    <div class="project-step-content">
+                      <div class="saved-prompt-meta"><strong>{{ item.title }}</strong>{% if item.item_kind == 'owner' %}<span class="project-author-prompt-tag">Your prompt</span>{% else %}<span>by <a class="profile-link" href="{{ url_for('public_profile', username=item.author) }}">{{ item.author }}</a></span>{% endif %}<span class="prompt-category-tag">{{ item.category or item.project_category }}</span>{% if item.tool_slug and tools_by_slug.get(item.tool_slug) %}<span class="feed-tool-tag">{{ tools_by_slug[item.tool_slug].name }}</span>{% endif %}</div>
+                      <p class="project-copy-text">{{ item.prompt_text }}</p>
+                      <div class="saved-prompt-actions">
+                        <button type="button" class="project-copy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg>Copy prompt<span class="feed-copy-status" role="status"></span></button>
+                        <button type="button" class="send-ai-button" hidden data-tool="{{ item.tool_slug or '' }}">Send to AI ↗</button>
+                        <a class="edit-project-prompt" href="{{ url_for('saved_prompts', folder=folder.id, edit_project_prompt=item.item_id, kind=item.item_kind, _anchor='prompt-editor') }}">Edit prompt</a>
+                        <details class="item-options">
+                          <summary aria-label="More actions for {{ item.title }}">•••</summary>
+                          <div>
+                        {% if item.item_kind == 'owner' %}
+                          <form method="post" action="{{ url_for('delete_project_prompt', folder_id=folder.id, prompt_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Delete prompt</button></form>
+                        {% else %}
+                          <a href="{{ url_for('feed') }}#prompt-{{ item.item_id }}">View in Feed →</a>
+                          <form method="post" action="{{ url_for('remove_saved_feed_post', folder_id=folder.id, post_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Remove from project</button></form>
+                        {% endif %}
+                          </div>
+                        </details>
+                        <div class="project-step-move">
+                          {% if not loop.first %}<form method="post" action="{{ url_for('move_project_prompt', folder_id=folder.id, item_kind=item.item_kind, item_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="direction" value="up"><button type="submit" aria-label="Move step {{ loop.index }} up" title="Move up">↑</button></form>{% endif %}
+                          {% if not loop.last %}<form method="post" action="{{ url_for('move_project_prompt', folder_id=folder.id, item_kind=item.item_kind, item_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="direction" value="down"><button type="submit" aria-label="Move step {{ loop.index }} down" title="Move down">↓</button></form>{% endif %}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                {% endfor %}
+              </div>{% else %}<p class="empty">No prompts yet. Select Add prompt or save one from the Feed.</p>{% endif %}
+            </section>
+          {% endfor %}
+          {% if selected_folder %}
+            <details class="library-toggle">
+              <summary>Project settings</summary>
+            <form class="project-visibility-form" method="post" action="{{ url_for('set_prompt_folder_visibility', folder_id=selected_folder.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label for="edit-project-name">Project name</label>
+              <input id="edit-project-name" name="name" maxlength="50" value="{{ selected_folder.name }}" required>
+              <label><input type="checkbox" name="is_public" value="1" {% if selected_folder.is_public %}checked{% endif %}> Publish this project publicly</label>
+              <label for="project-category-{{ selected_folder.id }}">Project category</label>
+              <select id="project-category-{{ selected_folder.id }}" name="category">{% for category in prompt_categories %}<option value="{{ category }}" {% if selected_folder.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select>
+              <button type="submit">Save project</button>
+            </form>
+            </details>
+            <details class="delete-prompt-folder">
+              <summary>Delete “{{ selected_folder.name }}” folder</summary>
+              <form method="post" action="{{ url_for('delete_prompt_folder', folder_id=selected_folder.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p>This removes the folder and its saved references. The original community prompts stay in Feed.</p>
+                <button type="submit">Delete folder</button>
+              </form>
+            </details>
+          {% endif %}
+        {% else %}
+          <p class="empty">Choose New project to start writing prompts or saving favorites from the Feed.</p>
+        {% endif %}
+        {% if not selected_folder %}</div></div>{% endif %}
+        {% if selected_folder %}<a class="back-link" href="{{ url_for('saved_prompts') }}">← All saved projects</a>
+        {% else %}<a class="back-link" href="{{ url_for('feed') }}">← Back to Feed</a>{% endif %}
+      </section>
+    </main>
+    {% if folders %}{% include '_send_ai.html' %}{% endif %}
+    {% include '_beta.html' %}
+  </body>
+</html>

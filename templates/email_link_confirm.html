@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Confirm email link | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page auth-page"><section class="panel auth-card">
+      {% if valid %}
+        <p class="eyebrow">One-time link</p>
+        {% if entry.purpose == 'login' %}
+          <h1 class="admin-title">Sign in as {{ entry.username }}?</h1>
+          <p class="admin-copy">Confirm to finish signing in. This link can only be used once.</p>
+        {% else %}
+          <h1 class="admin-title">Verify your email?</h1>
+          <p class="admin-copy">Confirm this email for the account {{ entry.username }}. This link can only be used once.</p>
+        {% endif %}
+        <form method="post" action="{{ url_for('confirm_email_link') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="token" value="{{ token }}">
+          <button class="button submit" type="submit">Confirm and continue</button>
+        </form>
+      {% else %}
+        <p class="eyebrow">Link expired</p><h1 class="admin-title">Request a new link</h1>
+        <p class="admin-copy">This link is invalid, expired, or already used.</p>
+        <a class="button" href="{{ url_for('magic_link') }}">Request sign-in link</a>
+      {% endif %}
+    </section></main>
+    {% include '_beta.html' %}
+  </body>
+</html>

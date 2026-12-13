@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prompt Generator | PromptedAI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='generator.css', v=2) }}">
+  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='prompt_cards.js', v=5) }}" defer></script>
+  {% if cards %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='send_ai.css') }}">
+    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js') }}" defer></script>
+  {% endif %}
+</head>
+<body class="home-body studio">
+  <main class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>
+      <a href="{{ url_for('saved_prompts') }}">Saved Projects ↗</a>
+    </header>
+    <div class="workspace">
+      <section class="brief">
+        <p class="kicker">✦ &nbsp; PROMPTED AI</p>
+        <h1>Prompt Generator</h1>
+        <p>Describe one task. Get five ways to tackle it, each with a ready-to-use prompt and three steps.</p>
+        {% if remaining is not none %}
+          <div class="try-meter" role="status">
+            <div class="row"><strong>{{ remaining }} of {{ daily_limit }} AI tries left today</strong><span>Basic</span></div>
+            <div class="try-bars" aria-hidden="true">
+              {% for i in range(daily_limit) %}<i{% if i < remaining %} class="available"{% endif %}></i>{% endfor %}
+            </div>
+            <small>One try creates five cards. Resets at <time datetime="{{ reset_at }}">midnight UTC</time>.</small>
+          </div>
+        {% endif %}
+        {% if remaining == 0 %}
+          <section class="upgrade" {% if not cards %}id="results"{% endif %}>
+            <h2>You’ve used today’s free tries</h2>
+            <p>Upgrade for unlimited AI generations or come back after the reset. Your saved projects stay available.</p>
+            <a class="button" href="{{ url_for('subscription') }}">Explore Premium · $5/month →</a>
+          </section>
+        {% else %}
+        <form method="post" id="generator" action="{{ url_for('prompt_generator') }}#results">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="generation_id" value="{{ generation_id }}">
+          <label for="idea">What do you want to do?</label>
+          <textarea id="idea" name="idea" required maxlength="2000" rows="5" placeholder="Write a launch email for my bakery’s new weekend brunch…">{{ idea }}</textarea>
+          <label for="details">Extra details <span>Optional</span></label>
+          <textarea id="details" name="details" rows="3" maxlength="500" placeholder="Audience, tone, AI tool, length or constraints">{{ details }}</textarea>
+          {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+          <button class="button" id="generate">✦ Generate 5 prompts</button>
+          <small role="status">{% if use_openai %}Your input goes to OpenAI. Leave out sensitive details.{% elif use_local %}Processed on this Mac with Apple Intelligence.{% else %}Template mode · AI is unavailable.{% endif %}</small>
+        </form>
+        {% endif %}
+      </section>
+      {% if cards %}
+      <form id="results" action="{{ url_for('save_generated_prompt') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row"><h2>Five prompts</h2><a href="#destination" id="jump">Save selected (0) ↓</a></div>
+        {% if template_used %}<p role="status">AI couldn’t generate a set. These five templates use your brief.{% if remaining is not none %} No try was used.{% endif %}</p>{% endif %}
+        {% if remaining == 0 %}<p class="last-try">This is your last free set today. You can still edit, copy and save all five cards. <a href="{{ url_for('subscription') }}">Upgrade for more →</a></p>{% endif %}
+        <p>Pick your favorites. Copying or saving includes all three steps.</p>
+        {% for card in cards %}
+        <article class="variant">
+          <div class="row">
+            <span class="kicker">PROMPT &nbsp; 0{{ loop.index }}</span>
+            <label class="pick"><input type="checkbox" aria-label="Select {{ card.title }}"> Select</label>
+          </div>
+          <h3>{{ card.title }}</h3>
+          <div class="preview">
+            <p>{{ card.prompt }}</p>
+            <ol>{% for step in card.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+          </div>
+          <textarea class="editor" rows="9" aria-label="Edit {{ card.title }}" hidden>{{ card.text }}</textarea>
+          <div class="actions">
+            <button type="button" class="edit">Edit</button>
+            <button type="button" class="send-ai-button" hidden>Send to AI ↗</button>
+            <button type="button" class="copy">Copy prompt</button>
+            <a hidden></a>
+            <button type="button" class="remove" hidden>Delete from folder</button>
+          </div>
+          <small role="status"></small>
+        </article>
+        {% endfor %}
+        <section id="destination">
+          <div class="row"><h2>Save your favorites</h2><button type="button" id="all">Select all</button></div>
+          <p>Add your selected prompts to a project so you can find and reuse them later.</p>
+          <label for="folder">Project folder</label>
+          <select id="folder" name="folder_id" required>
+            <option value="">Choose a project</option>
+            {% for folder in folders %}
+              {% set left = [0, prompt_limit - folder.prompt_count]|max %}
+              <option value="{{ folder.id }}" data-left="{{ left }}" data-public="{{ folder.is_public }}" {% if not left %}disabled{% endif %}>{{ folder.name }} · {{ 'Public' if folder.is_public else 'Private' }} · {{ (left|string ~ ' spaces left') if left else 'Full' }}</option>
+            {% endfor %}
+            {% if folders|length < folder_limit %}
+              <option value="new" data-left="{{ prompt_limit }}" {% if not folders %}selected{% endif %}>＋ Create a private project</option>
+            {% endif %}
+          </select>
+          <label id="name-wrap" hidden>New project name<input id="folder-name" name="folder_name" maxlength="50" placeholder="e.g. Bakery launch"></label>
+          <small id="visibility" hidden>Anyone can see prompts saved to this public project.</small>
+          <button class="button" id="save" disabled>Add to project</button>
+          <p id="feedback" role="status"></p>
+          <a href="{{ url_for('saved_prompts') }}">View Saved Projects →</a>
+        </section>
+      </form>
+      {% elif remaining == 0 %}
+      <section class="examples">
+        <p class="kicker">SAVED PROJECTS</p>
+        <h2>Keep working with your prompts</h2>
+        <p>Open a project to reuse a saved prompt, edit its instructions or add your own.</p>
+        <a href="{{ url_for('saved_prompts') }}">Open Saved Projects →</a>
+      </section>
+      {% else %}
+      <section id="results" class="examples">
+        <p class="kicker">TRY AN EXAMPLE</p>
+        <h2>Start with a task</h2>
+        <p>Choose an example to fill in the brief, then make it your own.</p>
+        {% for type, example in [('Writing', 'Write a welcome email for new members of a local running club.'), ('Design', 'Create an image of a mountain cabin at sunrise for a travel poster.'), ('Coding', 'Build a mobile-friendly pricing table with a monthly and yearly toggle.'), ('Planning', 'Plan a three-day city break in Lisbon with a focus on food and music.'), ('Learning', 'Teach me how databases work using a small online shop as an example.')] %}
+          <button type="button"><strong>{{ type }} ↖</strong><span>{{ example }}</span></button>
+        {% endfor %}
+      </section>
+      {% endif %}
+    </div>
+  </main>
+  {% if cards %}{% include '_send_ai.html' %}{% endif %}
+    {% include '_beta.html' %}
+</body>
+</html>

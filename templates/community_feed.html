@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Feed | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
+    {% include '_adsense.html' %}
+    {% if current_user() %}<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='feed.js', v=1) }}" defer></script>{% endif %}
+    {% if current_user() %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='send_ai.css') }}">
+    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js') }}" defer></script>
+  {% endif %}
+</head>
+  <body>
+    <main class="site-shell community-feed-page">
+      <header class="comment-header">
+        <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"></span> Prompted<span class="brand-accent">AI</span></a>
+        <nav aria-label="Account navigation">
+          <a class="nav-generator" href="{{ url_for('prompt_generator') }}"><span aria-hidden="true">✦</span> Prompt Generator</a>
+          <a href="{{ url_for('home') }}#tools">Explore tools</a>
+          {% if current_user() %}<a href="{{ url_for('saved_prompts') }}">Saved Projects</a><a class="feed-nav-user" href="{{ url_for('account') }}"><span class="profile-avatar nav-avatar avatar-{{ current_user().avatar_id }}" aria-hidden="true">{{ avatar_options.get(current_user().avatar_id, avatar_options['spark']).glyph }}</span>{{ current_user().username }}</a>
+          {% else %}<a href="{{ url_for('login', next='feed') }}">Sign in</a>{% endif %}
+        </nav>
+      </header>
+
+      <section class="feed-hero">
+        <p class="eyebrow">PromptedAI community</p>
+        <h1>Feed</h1>
+        <p>Funny AI prompts from the community. Demo posts and ratings are labeled. Copy a prompt or rate it.</p>
+      </section>
+
+      <nav class="feed-main-tabs" aria-label="Community sections">
+        <a class="active" href="{{ url_for('feed') }}" aria-current="page">Feed</a>
+        <a href="{{ url_for('public_projects') }}">Projects</a>
+      </nav>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}
+      {% endwith %}
+
+      {% if current_user() and (is_premium or daily_post_count < 1) %}
+        <section class="feed-compose panel" aria-labelledby="compose-title">
+          <h2 id="compose-title">Create a post</h2>
+          <p>Signed-in members can read your prompt. Leave out private information.</p>
+          <form method="post" action="{{ url_for('feed') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="feed-compose-main">
+              <span class="profile-avatar feed-avatar avatar-{{ current_user().avatar_id }}" aria-hidden="true">{{ avatar_options.get(current_user().avatar_id, avatar_options['spark']).glyph }}</span>
+              <label class="visually-hidden" for="feed-prompt">Write a funny AI prompt</label>
+              <textarea id="feed-prompt" name="prompt_text" maxlength="1500" rows="3" placeholder="Share a funny AI prompt…" required></textarea>
+            </div>
+            <div class="feed-compose-actions">
+              <label class="visually-hidden" for="feed-category">Choose a prompt category</label>
+              <select id="feed-category" name="category" aria-label="Prompt category" required>
+                <option value="">Choose category…</option>
+                {% for category in prompt_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+              </select>
+              <label class="visually-hidden" for="feed-tool">Choose an AI tool</label>
+              <select id="feed-tool" name="tool_slug" aria-label="AI tool (optional)">
+                <option value="">Any AI tool</option>
+                {% for tool in tools %}<option value="{{ tool.slug }}">{{ tool.name }}</option>{% endfor %}
+              </select>
+              <span>Up to 1,500 characters</span>
+              <button class="button submit" type="submit">Post</button>
+            </div>
+          </form>
+        </section>
+      {% elif current_user() %}
+        <section class="feed-signin panel"><p>You’ve used today’s Basic Feed post. <a href="{{ url_for('subscription') }}">Upgrade to Premium</a> for unlimited posts.</p></section>
+      {% else %}
+        <section class="feed-signin panel"><p><a href="{{ url_for('login', next='feed') }}">Sign in</a> or <a href="{{ url_for('register') }}">create an account</a> to read, copy and share prompts.</p></section>
+      {% endif %}
+
+      <section class="feed-posts" aria-labelledby="feed-posts-title">
+        <div class="admin-section-heading"><div><h2 id="feed-posts-title">Community prompts</h2><p class="feed-sort-links"><a class="{{ 'active' if sort_by == 'recent' else '' }}" href="{{ url_for('feed', sort='recent', category=selected_category or none) }}">Recent</a><a class="{{ 'active' if sort_by == 'top' else '' }}" href="{{ url_for('feed', sort='top', category=selected_category or none) }}">Top rated</a></p></div><span class="note-count">{{ posts|length }} shown</span></div>
+        <nav class="feed-category-filter" aria-label="Filter prompts by category">
+          <a class="{{ 'active' if not selected_category else '' }}" href="{{ url_for('feed', sort=sort_by) }}">All</a>
+          {% for category in prompt_categories %}<a class="{{ 'active' if selected_category == category else '' }}" href="{{ url_for('feed', sort=sort_by, category=category) }}">{{ category }}</a>{% endfor %}
+        </nav>
+        {% if posts %}
+          <div class="feed-grid">
+            {% for post in posts %}
+              <article class="feed-post" id="prompt-{{ post.id }}">
+                <div class="feed-post-meta"><span class="feed-author"><span class="profile-avatar feed-avatar avatar-{{ post.author_avatar if post.author_avatar in avatar_options else 'spark' }}" aria-hidden="true">{{ avatar_options.get(post.author_avatar, avatar_options['spark']).glyph }}</span><span><strong><a class="profile-link" href="{{ url_for('public_profile', username=post.author) }}">{{ post.author }}</a>{% if post.is_demo %} <span class="demo-tag">Demo</span>{% endif %}</strong><time>{{ post.created_at[:16] }}</time></span></span><span class="feed-post-tags"><span class="prompt-category-tag">{{ post.category }}</span>{% if post.tool_slug and tools_by_slug.get(post.tool_slug) %}<span class="feed-tool-tag">{{ tools_by_slug[post.tool_slug].name }}</span>{% endif %}</span></div>
+                {% if current_user() %}
+                  <p class="feed-prompt-text">{{ post.prompt_text }}</p>
+                  <button class="feed-prompt-copy" type="button" aria-label="Copy prompt by {{ post.author }}">
+                    <span aria-hidden="true">▢</span> Copy prompt <span class="feed-copy-status" aria-live="polite"></span>
+                  </button>
+                  <button type="button" class="send-ai-button" hidden data-tool="{{ post.tool_slug or '' }}">Send to AI ↗</button>
+                {% else %}
+                  {% include '_locked_feed_prompt.html' %}
+                {% endif %}
+                <div class="feed-post-tools">
+                  {% if current_user() and current_user().id != post.user_id %}
+                    <form class="feed-rating-form" method="post" action="{{ url_for('rate_feed_post', post_id=post.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <span class="feed-rating-label">Rate</span>
+                      {% for star in range(1, 6) %}<button class="feed-rating-star {{ 'selected' if post.user_rating and star <= post.user_rating else '' }}" type="submit" name="rating" value="{{ star }}" aria-label="Rate {{ star }} out of 5 stars" title="{{ star }} out of 5">★</button>{% endfor %}
+                      <span class="feed-rating-summary">{{ post.average_rating or '—' }} · {% if post.demo_rating_count %}{{ post.demo_rating_count }} demo · {{ post.rating_count - post.demo_rating_count }} member{% else %}{{ post.rating_count }} {{ 'rating' if post.rating_count == 1 else 'ratings' }}{% endif %}</span>
+                    </form>
+                  {% else %}
+                    <span class="feed-rating-summary">★ {{ post.average_rating or '—' }} · {% if post.demo_rating_count %}{{ post.demo_rating_count }} demo · {{ post.rating_count - post.demo_rating_count }} member{% else %}{{ post.rating_count }} {{ 'rating' if post.rating_count == 1 else 'ratings' }}{% endif %}{% if current_user() and current_user().id == post.user_id %} · Your prompt{% endif %}</span>
+                  {% endif %}
+                  {% if current_user() %}
+                    {% if folders %}
+                      <form class="feed-save-form" method="post" action="{{ url_for('save_feed_post', post_id=post.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label class="visually-hidden" for="save-folder-{{ post.id }}">Save prompt to folder</label>
+                        <select id="save-folder-{{ post.id }}" name="folder_id" required><option value="">Save to folder…</option>{% for folder in folders %}<option value="{{ folder.id }}">{{ folder.name }}</option>{% endfor %}</select>
+                        <button type="submit">Save</button>
+                      </form>
+                    {% else %}<a class="feed-create-folder-link" href="{{ url_for('saved_prompts') }}">＋ Create a folder to save</a>{% endif %}
+                  {% endif %}
+                </div>
+                {% if current_user() and current_user().id == post.user_id %}
+                  <form class="feed-delete-form" method="post" action="{{ url_for('delete_feed_post', post_id=post.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="feed-delete" type="submit">Delete your post</button>
+                  </form>
+                {% endif %}
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty">No prompts yet. Be the first to post one.</p>
+        {% endif %}
+      </section>
+      <p><a class="back-link" href="{{ url_for('home') }}">← Back to PromptedAI</a></p>
+    </main>
+    {% if current_user() %}{% include '_send_ai.html' %}{% endif %}
+    {% include '_beta.html' %}
+  </body>
+</html>

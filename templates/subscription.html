@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Subscription | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page auth-page"><section class="panel auth-card">
+      <p class="eyebrow">Account billing</p><h1 class="admin-title">Subscription</h1>
+      {% if session.get('is_admin') %}
+        <section class="plan-card">
+          <h2>Premium · Admin access</h2>
+          <p class="admin-copy">Premium is included with your admin login. No subscription or payment is required.</p>
+          <p class="admin-copy">Generate prompts without a daily limit and create up to 10 projects with 20 prompts each. Feed posts, comments and tool suggestions are unlimited.</p>
+          <a class="back-link" href="{{ url_for('admin_dashboard') }}">Admin dashboard →</a>
+        </section>
+      {% else %}
+      <p class="admin-copy">Review your plan and manage renewal.</p>
+      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}{% endwith %}
+      {% set is_premium = current_user().subscription_plan|lower == 'premium' and current_user().subscription_status|lower in ['active', 'trialing'] %}
+      <section class="plan-card" aria-labelledby="plan-title">
+        <div class="plan-heading"><div><p class="eyebrow">Current plan</p><h2 id="plan-title">{{ current_user().subscription_plan|title }}</h2></div><span class="plan-status">{% if is_premium and current_user().stripe_cancel_at_period_end %}Cancellation scheduled{% else %}{{ current_user().subscription_status|title }}{% endif %}</span></div>
+        {% if not is_premium %}
+          <p class="plan-price">$0 <span>/ month</span></p>
+          <p class="admin-copy">Basic includes {{ daily_limit }} AI tries per day. You have {{ remaining }} left today. Each try generates five prompt cards.</p>
+          <p class="admin-copy">Your free plan includes one AI tool suggestion. You have used {{ request_count }} of 1.</p>
+        {% else %}
+          <p class="plan-price">$5 <span>/ month</span></p>
+          {% if days_left %}
+            <div class="premium-duration">
+              <strong>{{ days_left }} {{ 'day' if days_left == 1 else 'days' }} left {{ 'of Premium access' if current_user().stripe_cancel_at_period_end else 'in this billing period' }}</strong>
+              <span>{% if current_user().stripe_cancel_at_period_end %}Access ends{% elif current_user().subscription_status == 'trialing' %}Trial ends{% else %}Renews{% endif %} {{ end_date }}</span>
+            </div>
+          {% endif %}
+          <p class="admin-copy">Premium is active. You have unlimited AI prompt generations and Feed posts, up to 10 project folders with 20 prompts each, unlimited comments, and unlimited AI tool suggestions.</p>
+          {% if current_user().stripe_cancel_at_period_end %}
+            <p class="admin-copy">Your membership will not renew. Premium access continues until the end of your current billing period.</p>
+          {% endif %}
+        {% endif %}
+      </section>
+      <section class="billing-note">
+        {% if has_stripe_customer %}
+        <h2>Billing portal</h2>
+        <p>View invoices and manage your payment method securely with Stripe.</p>
+        {% else %}
+        <h2>Premium · $5 USD/month</h2>
+        <p>Premium includes unlimited AI prompt generations and Feed posts, up to 10 project folders with 20 prompts each, unlimited comments, and unlimited AI tool suggestions. Payments are securely handled by Stripe.</p>
+        {% endif %}
+        {% if has_stripe_customer %}
+          <div class="billing-actions">
+            <form method="post" action="{{ url_for('stripe_portal') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button submit" type="submit">Manage billing</button>
+            </form>
+            <a class="history-link" href="{{ url_for('subscription', history=1, _anchor='payments') }}">Payment history</a>
+            {% if is_premium and has_stripe_subscription and not current_user().stripe_cancel_at_period_end %}
+              <details class="cancel-confirmation">
+                <summary>Cancel membership</summary>
+                <p>Stop automatic renewal? You’ll keep Premium through the current billing period, then switch to Free.</p>
+                <form method="post" action="{{ url_for('stripe_cancel_membership') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="cancel-membership-button" type="submit" name="confirm" value="cancel">Confirm cancellation</button>
+                  <a class="back-link" href="{{ url_for('subscription') }}">Keep Premium</a>
+                </form>
+              </details>
+            {% endif %}
+          </div>
+        {% endif %}
+        {% if is_premium and (not days_left or not has_stripe_customer or not has_stripe_subscription) %}
+          <p>Refresh your billing details to check your Premium access dates.</p>
+          <form method="post" action="{{ url_for('stripe_refresh_subscription') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="billing-refresh-button" type="submit">Refresh billing status</button>
+          </form>
+        {% endif %}
+        {% if not is_premium and not current_user().email_verified %}
+          {% if current_user().email %}
+            <p>Verify <strong>{{ current_user().email }}</strong> to start Premium checkout.</p>
+            <form method="post" action="{{ url_for('send_subscription_verification') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button submit" type="submit">Send verification link</button>
+            </form>
+            <a class="back-link" href="{{ url_for('settings', _anchor='email-title') }}">Change email address</a>
+          {% else %}
+            <p>Add and verify your email address to start Premium checkout.</p>
+            <a class="button submit" href="{{ url_for('settings', _anchor='email-title') }}">Add email address</a>
+          {% endif %}
+        {% elif not is_premium and billing_ready %}
+          <form method="post" action="{{ url_for('stripe_checkout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button submit" type="submit">Get Premium · $5/month</button>
+          </form>
+          <form method="post" action="{{ url_for('stripe_refresh_subscription') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="billing-refresh-button" type="submit">Already paid? Refresh Premium status</button>
+          </form>
+        {% elif not is_premium and not billing_ready %}
+          <p class="admin-copy">Premium checkout is not configured yet. The Stripe product, keys, and webhook need to be configured before users can subscribe.</p>
+        {% endif %}
+      </section>
+      {% if has_stripe_customer and request.args.get('history') %}
+        <section class="billing-note" id="payments" aria-labelledby="payment-title">
+          <h2 id="payment-title">Payment history</h2>
+          {% if payments is none %}
+            <p>We couldn’t load your payments. <a href="{{ url_for('subscription', history=1, _anchor='payments') }}">Try again</a></p>
+          {% elif payments %}
+            <p>Paid invoices · Dates in UTC</p>
+            {% for payment in payments %}
+              <div class="payment-row">
+                <span>{{ payment.date }}</span>
+                <strong>{{ payment.amount }}</strong>
+                {% if payment.url %}<a class="history-link" href="{{ payment.url }}" target="_blank" rel="noopener noreferrer">View invoice ↗</a>{% endif %}
+              </div>
+            {% endfor %}
+            {% if cursor %}<a class="back-link" href="{{ url_for('subscription', history=1, after=cursor, _anchor='payments') }}">Older payments →</a>{% endif %}
+          {% else %}
+            <p>No paid invoices found.</p>
+          {% endif %}
+          {% if request.args.get('after') %}<a class="back-link" href="{{ url_for('subscription', history=1, _anchor='payments') }}">Latest payments</a>{% endif %}
+        </section>
+      {% endif %}
+      {% endif %}
+      <a class="back-link" href="{{ url_for('account') }}">← Back to account</a>
+    </section></main>
+    {% include '_beta.html' %}
+  </body>
+</html>

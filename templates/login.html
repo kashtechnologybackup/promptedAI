@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <main class="page auth-page"><section class="panel auth-card">
+      <p class="eyebrow">Welcome back</p><h1 class="admin-title">Sign in</h1>
+      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}{% endwith %}
+      {% if request.args.get('next') == 'prompt_generator' %}
+        <p class="admin-copy">Sign in to continue to the Prompt Generator.</p>
+      {% elif request.args.get('next') == 'feed' %}
+        <p class="admin-copy">Sign in to read community prompts in the Feed.</p>
+      {% endif %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="username">Username</label><input id="username" name="username" type="text" maxlength="32" autocomplete="username" required autofocus>
+        <label for="password">Password</label><input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+        <button class="button submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+      </form>
+      <a class="back-link" href="{{ url_for('magic_link') }}">Email me a sign-in link</a>
+      <a class="back-link" href="{{ url_for('register') }}">Need an account? Create one</a>
+      <a class="back-link" href="{{ url_for('home') }}">← Back to PromptedAI</a>
+    </section></main>
+    {% include '_beta.html' %}
+  </body>
+</html>

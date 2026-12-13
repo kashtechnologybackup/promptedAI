@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Your account | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=20) }}">
+  </head>
+  <body>
+    <main class="page auth-page">
+      <section class="panel auth-card">
+        <a class="button account-home-link" href="{{ url_for('home') }}">← Back to PromptedAI</a>
+        <div class="account-heading">
+          <span class="profile-avatar account-avatar avatar-{{ current_user().avatar_id }}" aria-hidden="true">{{ avatar_options.get(current_user().avatar_id, avatar_options['spark']).glyph }}</span>
+          <div><p class="eyebrow">Your account</p>
+        <h1 class="admin-title">Hello, {{ current_user().username }}{% if current_user().subscription_plan|lower == 'premium' and current_user().subscription_status|lower in ['active', 'trialing'] %} <span class="premium-badge">Premium</span>{% endif %}</h1>
+          </div>
+        </div>
+        <p class="admin-copy">Member since {{ current_user().created_at[:10] }}</p>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}
+        {% endwith %}
+
+        <nav class="account-feature-links" aria-label="Account features">
+          {% if session.get('is_admin') %}
+            <a class="feature-link" href="{{ url_for('admin_dashboard') }}"><strong>Admin dashboard</strong><span>Manage accounts and review posts →</span></a>
+          {% endif %}
+          <a class="feature-link account-generator" href="{{ url_for('prompt_generator') }}"><strong>✦ Prompt Generator</strong><span>Turn one idea into five prompts →</span></a>
+          <a class="feature-link" href="{{ url_for('subscription') }}"><strong>Subscription &amp; billing</strong><span>Current plan: {{ current_user().subscription_plan|title }} →</span></a>
+          <a class="feature-link" href="{{ url_for('settings') }}"><strong>Settings</strong><span>Edit username, bio and featured prompts →</span></a>
+          <a class="feature-link" href="{{ url_for('request_tool') }}"><strong>Suggest an AI tool</strong><span>Send a tool for review →</span></a>
+          <a class="feature-link" href="{{ url_for('feed') }}"><strong>Feed</strong><span>Share and copy community prompts →</span></a>
+          <a class="feature-link" href="{{ url_for('saved_prompts') }}"><strong>Saved Projects</strong><span>Organize prompts into projects →</span></a>
+          <a class="feature-link" href="{{ url_for('planner') }}"><strong>Tool planner</strong><span>Organize private notes by AI tool →</span></a>
+        </nav>
+
+        <section class="account-profile" aria-labelledby="profile-title">
+          <div class="admin-section-heading"><h2 id="profile-title">Your profile</h2><span class="note-count">Public profile</span></div>
+          {% if profile.bio %}<p class="profile-bio">{{ profile.bio }}</p>{% else %}<p class="admin-copy">Add a short bio about yourself.</p>{% endif %}
+          <h3>Top AI prompts</h3>
+          {% set shown_prompts = namespace(any=false) %}
+          {% for prompt in profile.prompts %}
+            {% if prompt.title and prompt.text %}
+              {% set shown_prompts.any = true %}
+              <article class="profile-prompt"><h4>{{ prompt.title }}</h4><p>{{ prompt.text }}</p></article>
+            {% endif %}
+          {% endfor %}
+          {% if not shown_prompts.any %}<p class="empty">Add up to three prompts you use most.</p>{% endif %}
+          <a class="back-link" href="{{ url_for('public_profile', username=current_user().username) }}">View your public profile →</a>
+          <a class="back-link" href="{{ url_for('settings') }}#profile">Edit profile</a>
+        </section>
+
+        <div class="account-actions">
+          <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="logout-button" type="submit">Sign out</button>
+          </form>
+        </div>
+      </section>
+    </main>
+    {% include '_premium_offer.html' %}
+    {% include '_beta.html' %}
+  </body>
+</html>

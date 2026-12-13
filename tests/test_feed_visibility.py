@@ -1,0 +1,182 @@
+"""Verify guest previews and member access using only a temporary SQLite database."""
+
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from flask import Flask
+from werkzeug.security import generate_password_hash
+
+import siteapp
+from siteapp.db import get_db
+
+
+class FeedVisibility(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+
+        def isolated_app(*args, **kwargs):
+            kwargs["instance_path"] = directory.name
+            return Flask(*args, **kwargs)
+
+        with patch.object(siteapp, "Flask", isolated_app), patch.object(siteapp, "load_local_environment"), \
+                patch.dict("os.environ", DATABASE_URL="", SECRET_KEY="test"):
+            app = siteapp.create_app()
+        app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
+        self.client = app.test_client()
+        with app.app_context():
+            db = get_db()
+            db.execute("INSERT INTO users(username,password_hash) VALUES ('author','x'),('reader',?)",
+                       (generate_password_hash("example"),))
+            db.execute("INSERT INTO community_prompts(user_id,title,prompt_text) VALUES (1,'Hidden title','Hidden body')")
+            db.execute("INSERT INTO community_prompt_ratings(prompt_id,user_id,rating) VALUES (1,2,5)")
+            db.execute("INSERT INTO prompt_folders(user_id,name,is_public) VALUES (1,'Public project',1)")
+            db.execute("INSERT INTO saved_community_prompts(folder_id,prompt_id) VALUES (1,1)")
+            db.execute("INSERT INTO project_prompts(folder_id,title,prompt_text) VALUES (1,'Original','Public content')")
+            db.commit()
+
+    def test_feed_visibility(self):
+        paths = ["/feed", "/feed?sort=top", "/", "/users/author", "/projects", "/users/author?tab=projects"]
+        for path in paths:
+            page = self.client.get(path).data
+            self.assertIn(b'locked-feed-prompt', page, path)
+            self.assertNotIn(b'Hidden title', page, path)
+            self.assertNotIn(b'Hidden body', page, path)
+            self.assertNotIn(b'feed-prompt-copy', page, path)
+            if "projects" in path:
+                self.assertIn(b'Public content', page, path)
+
+        login = "/login?next=feed"
+        self.client.get(login)
+        with self.client.session_transaction() as session:
+            token = session["csrf_token"]
+        result = self.client.post(login, data=dict(username="reader", password="example", csrf_token=token))
+        self.assertEqual(result.location, "/feed")
+        for path in paths:
+            page = self.client.get(path).data
+            self.assertIn(b'Hidden body', page, path)
+            self.assertNotIn(b'locked-feed-prompt', page, path)
+        self.assertIn(b'feed-prompt-copy', self.client.get("/feed").data)
+
+    def test_saved_projects_group_and_copy_prompts(self):
+        with self.client.application.app_context():
+            db = get_db()
+            db.execute("INSERT INTO prompt_folders(user_id,name,sort_order) VALUES (1,'Second',2),(2,'Other',3)")
+            db.execute("""INSERT INTO project_prompts(folder_id,title,prompt_text)
+                          VALUES (2,'Another','Second body'),(3,'Private','Other account body')""")
+            db.commit()
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        page = self.client.get("/saved-prompts").get_data(as_text=True)
+        first, second = page.split('id="project-2">Second')
+        self.assertIn('id="project-1">Public project', first)
+        self.assertIn("Public content", first)
+        self.assertIn("Hidden body", first)
+        self.assertIn("Second body", second)
+        self.assertNotIn("Other account body", page)
+        self.assertEqual(page.count('class="project-copy"'), 3)
+        self.assertIn("folder=2#prompt-editor", page)
+        idle = self.client.get("/saved-prompts?folder=1").data
+        self.assertIn(b'<h1 class="admin-title" id="project-1">Public project</h1>', idle)
+        self.assertIn(b'All saved projects', idle)
+        self.assertNotIn(b'create-prompt-folder', idle)
+        self.assertNotIn(b'prompt-folder-tabs', idle)
+        self.assertNotIn(b'class="project-prompt-editor"', idle)
+        self.assertIn(b'<details class="library-toggle">', idle)
+        self.assertIn(b'<summary>Project settings</summary>', idle)
+        add = self.client.get("/saved-prompts?add_prompt=1&folder=1").data
+        self.assertIn(b'class="project-prompt-editor"', add)
+        self.assertNotIn(b'name="project_prompt_id"', add)
+        edit = self.client.get("/saved-prompts?folder=1&edit_project_prompt=1").data
+        self.assertIn(b'name="project_prompt_id" value="1"', edit)
+        self.assertNotIn(b"Second body", edit)
+        result = self.client.post("/saved-prompts/folders/1/prompts", data={
+            "title": "New", "prompt_text": "New body", "csrf_token": "test"
+        }, follow_redirects=True)
+        self.assertIn(b"New body", result.data)
+
+    def test_edit_saved_feed_prompt_preserves_post_and_project_slot(self):
+        with self.client.application.app_context():
+            db = get_db()
+            db.execute("UPDATE saved_community_prompts SET sort_order = 5")
+            db.commit()
+        path = "/saved-prompts/folders/1/prompts"
+        data = dict(csrf_token="test", saved_feed_id="1", title="Edited", prompt_text="Edited body")
+        with self.client.session_transaction() as session:
+            session.update(user_id=2, session_version=0, csrf_token="test")
+        self.client.post(path, data=data)
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        editor = self.client.get("/saved-prompts?folder=1&edit_project_prompt=1&kind=feed").data
+        self.assertIn(b'name="saved_feed_id" value="1"', editor)
+        self.assertIn(b'Hidden body</textarea>', editor)
+        self.assertNotIn(b'name="project_prompt_id"', editor)
+        page = self.client.post(path, data=data, follow_redirects=True).data
+        self.assertIn(b"Edited body", page)
+        self.assertNotIn(b"Hidden body", page)
+        self.client.post(path, data=data)
+        with self.client.application.app_context():
+            db = get_db()
+            self.assertEqual(db.execute("SELECT prompt_text FROM community_prompts WHERE id=1").fetchone()[0], "Hidden body")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM project_prompts").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT sort_order FROM project_prompts WHERE title='Edited'").fetchone()[0], 5)
+        page = self.client.post(path, data=dict(csrf_token="test", project_prompt_id="1",
+                               title="Updated", prompt_text="Updated original"), follow_redirects=True).data
+        self.assertIn(b"Updated original", page)
+        self.assertIn(b"Edited body", page)
+
+    def test_prompt_rules_apply_to_direct_submissions(self):
+        with self.client.application.app_context():
+            db = get_db()
+            db.execute("UPDATE users SET password_hash = ? WHERE id = 1", (generate_password_hash("example"),))
+            db.commit()
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        project = "/saved-prompts/folders/1/prompts"
+        for path, fields in [
+            ("/feed", dict(prompt_text="D.a.m.n")),
+            ("/planner", dict(action="save_prompt", prompt_title="damn", prompt_text="Draft")),
+            ("/settings", dict(action="profile", current_password="example", prompt1_title="Example", prompt1_text="sh1t")),
+            (project, dict(title="Bad", prompt_text="d\u200bamn", project_prompt_id="1")),
+            (project, dict(title="damn", prompt_text="Text", saved_feed_id="1")),
+        ]:
+            with self.subTest(path=path):
+                response = self.client.post(path, data=dict(csrf_token="test", **fields), follow_redirects=True)
+                self.assertIn(b"Profanity", response.data)
+        response = self.client.post("/prompt-generator/save", headers={"Accept": "application/json"},
+                                    data=dict(csrf_token="test", folder_id=1, title="Test",
+                                              prompt_text="&lt;script&gt;"))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("plain text", response.json["error"])
+        with self.client.application.app_context():
+            db = get_db()
+            self.assertEqual(db.execute("SELECT prompt_text FROM project_prompts").fetchone()[0], "Public content")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM saved_community_prompts").fetchone()[0], 1)
+        result = self.client.post(project, data=dict(csrf_token="test", title="Class assignment",
+                                  prompt_text="Explain why 2 < 3 & 4 > 1 in O'Brien's class."), follow_redirects=True)
+        self.assertIn(b"2 &lt; 3 &amp; 4 &gt; 1", result.data)
+
+    def test_feed_profanity_does_not_use_daily_post(self):
+        with self.client.session_transaction() as session:
+            session.update(user_id=2, session_version=0, csrf_token="test")
+
+        def post(text):
+            return self.client.post("/feed", data={
+                "csrf_token": "test", "category": "Writing", "prompt_text": text
+            }, follow_redirects=True)
+
+        for word in ("damn", "FUCK", "s.h.i.t", "sh1t", "d\u200bamn", "ｆｕｃｋ"):
+            with self.subTest(word=word):
+                response = post(f"Write a {word} joke.")
+                self.assertIn(b"Profanity isn&#39;t allowed", response.data)
+                with self.client.application.app_context():
+                    self.assertEqual(get_db().execute(
+                        "SELECT COUNT(*) FROM community_prompts WHERE user_id = 2"
+                    ).fetchone()[0], 0)
+
+        clean = "Write a class assignment about classic literature."
+        self.assertIn(b"Your prompt is live", post(clean).data)
+        with self.client.application.app_context():
+            rows = get_db().execute("SELECT prompt_text FROM community_prompts WHERE user_id = 2")
+            self.assertEqual([row[0] for row in rows], [clean])

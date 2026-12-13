@@ -1,0 +1,14 @@
+<dialog id="send-ai" aria-labelledby="send-ai-title">
+  <form method="dialog"><button aria-label="Close" class="ai-close">×</button></form>
+  <h2 id="send-ai-title">Send to AI</h2>
+  <p>Choose a tool, then paste your prompt in the new tab to review and send it.</p>
+  <label for="ai-tool">AI tool</label>
+  <select id="ai-tool" autofocus>
+    {% for slug, tool in tools_by_slug.items() %}
+      <option value="{{ slug }}" data-url="{{ tool.website }}">{{ tool.name }}</option>
+    {% endfor %}
+  </select>
+  <textarea aria-label="Prompt to copy" rows="5" readonly></textarea>
+  <p role="status"></p>
+  <a class="ai-launch" target="_blank" rel="noopener noreferrer">Open tool ↗</a>
+</dialog>

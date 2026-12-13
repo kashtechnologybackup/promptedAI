@@ -1,0 +1,17 @@
+button.send-ai-button[hidden], #send-ai [hidden] { display: none; }
+.saved-prompt-actions .send-ai-button, .feed-post .send-ai-button, .variant .send-ai-button {
+  background: #b19aff18; color: #dacfff; border: 1px solid #b19aff55; border-radius: 8px;
+  padding: 9px 12px; font: 600 13px system-ui; cursor: pointer;
+}
+.feed-post .send-ai-button { display: block; margin: 8px auto 14px; }
+button.send-ai-button:hover { background: #b19aff30; }
+#send-ai { width: min(440px, 94vw); max-height: 90dvh; overflow: auto; padding: 26px; border: 1px solid #414151; border-radius: 18px; background: #191a24; color: #f2f0fb; box-shadow: 0 24px 80px #0008; }
+#send-ai::backdrop { background: #05060bc9; }
+#send-ai form { margin: 0; float: right; }
+#send-ai .ai-close { border: 0; background: transparent; color: inherit; font-size: 24px; padding: 0 6px; cursor: pointer; }
+#send-ai h2 { margin: 0; font-size: 23px; }
+#send-ai p { font-size: 14px; line-height: 1.5; color: #c4c4d4; }
+#send-ai label { font-size: 13px; font-weight: 600; }
+#send-ai select, #send-ai textarea { width: 100%; display: block; margin-top: 10px; background: #101119; color: inherit; font: 14px/1.5 system-ui; border: 1px solid #404152; padding: 11px; border-radius: 9px; resize: vertical; }
+#send-ai [role=status] { color: #91e5de; }
+#send-ai .ai-launch { display: block; padding: 13px; background: #c0acff; color: #1b1234; text-decoration: none; font-weight: 650; border-radius: 10px; text-align: center; }

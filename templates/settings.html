@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Settings | PromptedAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=13) }}">
+  </head>
+  <body>
+    <main class="page auth-page"><section class="panel auth-card">
+      <p class="eyebrow">Account settings</p><h1 class="admin-title">Settings</h1>
+      {% if session.get('is_admin') %}
+        <p class="admin-copy">Use your admin password to update the workspace username or public profile.</p>
+      {% else %}
+        <p class="admin-copy">Update your username, public profile, or password. Confirm your current password to save changes.</p>
+      {% endif %}
+      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}{% endwith %}
+
+      {% if not session.get('is_admin') %}
+      <section class="account-section" aria-labelledby="email-title">
+        <div class="admin-section-heading"><h2 id="email-title">Email for magic links</h2></div>
+        {% if current_user().email %}
+          <p class="admin-copy">{{ current_user().email }} · {{ 'Verified' if current_user().email_verified else 'Not verified' }}</p>
+          {% if not current_user().email_verified %}<p class="field-hint">Verify this address within 24 hours or the account will be deleted.</p>{% endif %}
+          {% if current_user().email_verified %}<p class="field-hint">Changing this address requires verification within 24 hours or the account will be deleted.</p>{% endif %}
+        {% else %}
+          <p class="admin-copy">Add and verify an email address to use passwordless sign-in. Unverified accounts are deleted 24 hours after the email is set.</p>
+        {% endif %}
+        <form method="post" action="{{ url_for('settings') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="email">
+          <label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" value="{{ current_user().email or '' }}" autocomplete="email" required>
+          <label for="email-current-password">Current password</label><input id="email-current-password" name="current_password" type="password" maxlength="128" autocomplete="current-password" required>
+          <button class="button submit" type="submit">Save and send verification link</button>
+        </form>
+      </section>
+      {% endif %}
+
+      <section class="account-section" aria-labelledby="username-title">
+        <div class="admin-section-heading"><h2 id="username-title">Change username</h2></div>
+        <form method="post" action="{{ url_for('settings') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="username">
+          <label for="username">New username</label><input id="username" name="username" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" value="{{ current_user().username }}" autocomplete="username" required>
+          <p class="field-hint">3–32 letters, numbers, dots, dashes, or underscores.</p>
+          <label for="username-current-password">Current password</label><input id="username-current-password" name="current_password" type="password" maxlength="128" autocomplete="current-password" required>
+          <button class="button submit" type="submit">Save username</button>
+        </form>
+      </section>
+
+      <section class="account-section" id="profile" aria-labelledby="profile-edit-title">
+        <div class="admin-section-heading"><h2 id="profile-edit-title">Profile picture, bio, and top AI prompts</h2></div>
+        <p class="admin-copy">Choose a picture for your account and edit your public bio and featured prompts. Anyone who opens your profile can see these details, so leave out private information.</p>
+        <form method="post" action="{{ url_for('settings') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="profile">
+          <fieldset class="avatar-picker">
+            <legend>Profile picture</legend>
+            <div class="avatar-options">
+              {% for avatar_id, avatar in avatar_options.items() %}
+                <label class="avatar-option">
+                  <input type="radio" name="avatar_id" value="{{ avatar_id }}" {% if current_user().avatar_id == avatar_id %}checked{% endif %}>
+                  <span class="profile-avatar avatar-{{ avatar_id }}" aria-hidden="true">{{ avatar.glyph }}</span>
+                  <span>{{ avatar.label }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          <label for="profile-bio">Bio</label>
+          <textarea id="profile-bio" name="bio" maxlength="500" rows="4" placeholder="A little about you…">{{ profile.bio }}</textarea>
+          <p class="field-hint">Up to 500 characters.</p>
+          {% for slot in range(3) %}
+            {% set number = slot + 1 %}
+            <fieldset class="featured-prompt-fields">
+              <legend>Top prompt {{ number }}</legend>
+              <label for="profile-prompt-title-{{ number }}">Title</label>
+              <input id="profile-prompt-title-{{ number }}" name="prompt{{ number }}_title" maxlength="80" value="{{ profile.prompts[slot].title }}" placeholder="e.g. Explain a difficult topic">
+              <label for="profile-prompt-text-{{ number }}">Prompt</label>
+              <textarea id="profile-prompt-text-{{ number }}" name="prompt{{ number }}_text" maxlength="2000" rows="3" placeholder="Write the prompt…">{{ profile.prompts[slot].text }}</textarea>
+            </fieldset>
+          {% endfor %}
+          <label for="profile-current-password">Current password</label><input id="profile-current-password" name="current_password" type="password" maxlength="128" autocomplete="current-password" required>
+          <button class="button submit" type="submit">Save profile</button>
+        </form>
+      </section>
+
+      {% if not session.get('is_admin') %}
+      <section class="account-section" aria-labelledby="password-title">
+        <div class="admin-section-heading"><h2 id="password-title">Change password</h2></div>
+        <form method="post" action="{{ url_for('settings') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="password">
+          <label for="password-current-password">Current password</label><input id="password-current-password" name="current_password" type="password" maxlength="128" autocomplete="current-password" required>
+          <label for="new-password">New password</label><input id="new-password" name="new_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+          <p class="field-hint">Use 12–128 characters.</p>
+          <label for="confirm-password">Confirm new password</label><input id="confirm-password" name="confirm_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+          <button class="button submit" type="submit">Update password</button>
+        </form>
+      </section>
+      {% endif %}
+      <a class="back-link" href="{{ url_for('account') }}">← Back to account</a>
+    </section></main>
+    {% include '_premium_offer.html' %}
+    {% include '_beta.html' %}
+  </body>
+</html>
