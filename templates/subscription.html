@@ -25,7 +25,7 @@
         <div class="plan-heading"><div><p class="eyebrow">Current plan</p><h2 id="plan-title">{{ current_user().subscription_plan|title }}</h2></div><span class="plan-status">{% if is_premium and current_user().stripe_cancel_at_period_end %}Cancellation scheduled{% else %}{{ current_user().subscription_status|title }}{% endif %}</span></div>
         {% if not is_premium %}
           <p class="plan-price">$0 <span>/ month</span></p>
-          <p class="admin-copy">Basic includes {{ daily_limit }} AI tries per day. You have {{ remaining }} left today. Each try generates five prompt cards.</p>
+          <p class="admin-copy">Basic includes {{ daily_limit }} AI-generated prompted tries per day. You have {{ remaining }} left today. Each try generates five prompt cards.</p>
           <p class="admin-copy">Your free plan includes one AI tool suggestion. You have used {{ request_count }} of 1.</p>
         {% else %}
           <p class="plan-price">$5 <span>/ month</span></p>

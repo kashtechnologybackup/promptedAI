@@ -128,6 +128,8 @@ def register_generator_routes(app):
                             answer = (generate_text(app, INSTRUCTIONS, brief, 3500, output_format=CARD_FORMAT)
                                       if use_openai else generate_local_prompt(app, INSTRUCTIONS, brief))
                             cards = parse_cards(answer)
+                            if answer and not cards:
+                                app.logger.warning("Generator response did not match the five-card format or size limits")
                             if any(prompt_error(card["title"], card["text"]) for card in cards):
                                 cards = []
                                 error = "The generated prompts included language that isn't allowed. Please try again."

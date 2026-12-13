@@ -75,7 +75,7 @@ class GeneratorLimits(unittest.TestCase):
     def test_three_sets_then_paywall_and_save(self):
         for left in (2, 1, 0):
             page = self.submit().get_data(as_text=True)
-            self.assertIn(f"{left} of 3 AI tries left", page)
+            self.assertIn(f"{left} of 3 AI-generated prompted tries left", page)
             self.assertEqual(page.count('class="variant"'), 5)
         self.assertIn("Explore Premium", page)
         self.assertIn('id="save"', page)
@@ -91,7 +91,23 @@ class GeneratorLimits(unittest.TestCase):
         with self.app.app_context():
             get_db().execute("UPDATE basic_ai_tries SET started_at = started_at - 86400")
             get_db().commit()
-        self.assertIn(b"2 of 3 AI tries left", self.submit().data)
+        self.assertIn(b"2 of 3 AI-generated prompted tries left", self.submit().data)
+
+    def test_missing_key_uses_templates_without_spending_a_try(self):
+        self.app.config["OPENAI_API_KEY"] = ""
+        with patch("siteapp.routes_generator.local_ai_supported", return_value=False):
+            page = self.submit().get_data(as_text=True)
+        self.assertIn("Template mode", page)
+        self.assertIn("No try was used", page)
+        self.generate.assert_not_called()
+
+    def test_invalid_provider_output_logs_no_prompt(self):
+        self.generate.return_value = "private response"
+        with self.assertLogs(self.app.logger, "WARNING") as logs:
+            page = self.submit(idea="private idea")
+        self.assertIn(b"No try was used", page.data)
+        self.assertIn("five-card format", str(logs.output))
+        self.assertNotIn("private", str(logs.output))
 
     def test_invalid_fallback_and_duplicate_requests(self):
         self.submit(idea=" ")
@@ -102,7 +118,7 @@ class GeneratorLimits(unittest.TestCase):
         self.submit(generation_id="same")
         self.assertIn(b"already submitted", self.submit(generation_id="same").data)
         self.assertEqual(self.generate.call_count, 2)
-        self.assertIn(b"2 of 3 AI tries left", self.client.get("/prompt-generator").data)
+        self.assertIn(b"2 of 3 AI-generated prompted tries left", self.client.get("/prompt-generator").data)
 
     def test_rejects_active_markup_before_generation(self):
         response = self.submit(details="＜ＳＣＲＩＰＴ＞")

@@ -29,6 +29,14 @@
   search.hidden = false;
   input.addEventListener("input", filter);
   window.addEventListener("pageshow", filter);
+  document.querySelectorAll(".cancel-removal").forEach(button => {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const details = button.closest("details");
+      details.open = false;
+      details.querySelector("summary").focus();
+    });
+  });
   document.addEventListener("click", event => {
     document.querySelectorAll(".item-options[open]").forEach(menu => {
       if (!menu.contains(event.target)) menu.open = false;

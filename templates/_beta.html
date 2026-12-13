@@ -1,1 +1,5 @@
-<small class="beta-label">Beta version</small>
+<div class="app-preferences">
+  <small class="beta-label">Beta version</small>
+  <button id="button-sounds" type="button" aria-label="Button sounds" hidden>Sounds on</button>
+</div>
+<script defer nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='button_sounds.js') }}"></script>

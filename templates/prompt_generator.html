@@ -26,7 +26,7 @@
         <p>Describe one task. Get five ways to tackle it, each with a ready-to-use prompt and three steps.</p>
         {% if remaining is not none %}
           <div class="try-meter" role="status">
-            <div class="row"><strong>{{ remaining }} of {{ daily_limit }} AI tries left today</strong><span>Basic</span></div>
+            <div class="row"><strong>{{ remaining }} of {{ daily_limit }} AI-generated prompted tries left today</strong><span>Basic</span></div>
             <div class="try-bars" aria-hidden="true">
               {% for i in range(daily_limit) %}<i{% if i < remaining %} class="available"{% endif %}></i>{% endfor %}
             </div>

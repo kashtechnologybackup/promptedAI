@@ -12,7 +12,8 @@ import certifi
 
 def local_ai_supported():
     return (
-        platform.system() == "Darwin"
+        Path(__file__).with_name("generate_prompt.swift").is_file()
+        and platform.system() == "Darwin"
         and platform.machine() == "arm64"
         and int(platform.mac_ver()[0].split(".")[0]) >= 26
         and shutil.which("swift") is not None
@@ -64,10 +65,12 @@ def generate_text(app, instructions, user_input, max_tokens, *, output_format=No
             if part.get("type") == "output_text"
         ]
         answer = "\n".join(part for part in text_parts if part).strip()
+        if not answer:
+            app.logger.warning("OpenAI returned no prompt text (status: %s)", result.get("status"))
         return answer
     except HTTPError as error:
         app.logger.warning("OpenAI request failed with HTTP %s", error.code)
         return None
-    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
-        app.logger.warning("AI request failed")
+    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeError) as error:
+        app.logger.warning("OpenAI request failed (%s)", type(error).__name__)
         return None

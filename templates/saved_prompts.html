@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% if selected_folder %}{{ selected_folder.name }} · {% endif %}Saved Projects | PromptedAI</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='library.css') }}">
-    <script defer src="{{ url_for('static', filename='library.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='library.css', v=2) }}">
+    <script defer src="{{ url_for('static', filename='library.js', v=2) }}"></script>
     <script defer src="{{ url_for('static', filename='feed.js', v=2) }}"></script>
     {% if folders %}
     <link rel="stylesheet" href="{{ url_for('static', filename='send_ai.css') }}">
@@ -134,21 +134,27 @@
                         <button type="button" class="project-copy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg>Copy prompt<span class="feed-copy-status" role="status"></span></button>
                         <button type="button" class="send-ai-button" hidden data-tool="{{ item.tool_slug or '' }}">Send to AI ↗</button>
                         <a class="edit-project-prompt" href="{{ url_for('saved_prompts', folder=folder.id, edit_project_prompt=item.item_id, kind=item.item_kind, _anchor='prompt-editor') }}">Edit prompt</a>
-                        <details class="item-options">
-                          <summary aria-label="More actions for {{ item.title }}">•••</summary>
-                          <div>
-                        {% if item.item_kind == 'owner' %}
-                          <form method="post" action="{{ url_for('delete_project_prompt', folder_id=folder.id, prompt_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Delete prompt</button></form>
-                        {% else %}
-                          <a href="{{ url_for('feed') }}#prompt-{{ item.item_id }}">View in Feed →</a>
-                          <form method="post" action="{{ url_for('remove_saved_feed_post', folder_id=folder.id, post_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Remove from project</button></form>
+                        {% if item.item_kind == 'feed' %}
+                          <a class="feed-source" href="{{ url_for('feed') }}#prompt-{{ item.item_id }}">View in Feed →</a>
                         {% endif %}
-                          </div>
-                        </details>
                         <div class="project-step-move">
                           {% if not loop.first %}<form method="post" action="{{ url_for('move_project_prompt', folder_id=folder.id, item_kind=item.item_kind, item_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="direction" value="up"><button type="submit" aria-label="Move step {{ loop.index }} up" title="Move up">↑</button></form>{% endif %}
                           {% if not loop.last %}<form method="post" action="{{ url_for('move_project_prompt', folder_id=folder.id, item_kind=item.item_kind, item_id=item.item_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="direction" value="down"><button type="submit" aria-label="Move step {{ loop.index }} down" title="Move down">↓</button></form>{% endif %}
                         </div>
+                        {% set owned = item.item_kind == 'owner' %}
+                        {% set action = 'Delete prompt' if owned else 'Remove from project' %}
+                        <details class="item-options">
+                          <summary aria-label="{{ action }} — {{ item.title }}">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+                            {{ action }}
+                          </summary>
+                          <form method="post" action="{{ url_for('delete_project_prompt', folder_id=folder.id, prompt_id=item.item_id) if owned else url_for('remove_saved_feed_post', folder_id=folder.id, post_id=item.item_id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <p>{{ 'Permanently delete' if owned else 'Remove' }} “{{ item.title }}” from this project? {{ 'This cannot be undone.' if owned else 'The original Feed post will stay available.' }}</p>
+                            <button type="button" class="cancel-removal" hidden>Cancel</button>
+                            <button type="submit" class="confirm-removal">{{ 'Delete' if owned else 'Remove' }}</button>
+                          </form>
+                        </details>
                       </div>
                     </div>
                   </article>

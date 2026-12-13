@@ -43,13 +43,17 @@ body.library-page { padding: 0; background: #0e0f15; }
 .library-page .project-copy, .library-page .edit-project-prompt { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; min-height: 38px; padding: 8px 10px; }
 .library-page .project-copy svg { width: 16px; }
 .library-page .edit-project-prompt { background: transparent; border-color: #ffffff25; color: #d5d4df; }
-.library-page .project-step-move button, .item-options summary { color: #bdbdcb; border-radius: 8px; border: 1px solid var(--line); font-size: 15px; background: transparent; min-height: 36px; width: 34px; }
-.item-options { position: relative; }
-.item-options summary { cursor: pointer; list-style: none; display: grid; place-items: center; }
+.library-page .project-step-move button { color: #bdbdcb; border-radius: 8px; border: 1px solid var(--line); font-size: 15px; background: transparent; min-height: 36px; width: 34px; }
+.library-page .feed-source { font-size: 13px; padding: 10px 0; }
+.item-options { flex: 0 0 100%; min-width: 0; }
+.item-options summary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 9px; color: #ffb5b9; background: #ff81810c; font-size: 14px; cursor: pointer; list-style: none; }
 .item-options summary::-webkit-details-marker { display: none; }
-.item-options > div { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; border: 1px solid #434353; background: #22232f; box-shadow: 0 10px 30px #0006; padding: 8px; border-radius: 10px; z-index: 2; }
-.item-options > div a, .item-options > div button { display: block; font-size: 13px; padding: 10px; }
-.item-options > div a:hover, .item-options > div button:hover, .item-options summary:hover { background: #ffffff0d; }
+.item-options summary:hover, .item-options[open] summary { background: #ff81811c; }
+.item-options form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.item-options p { grid-column: 1 / -1; margin: 12px 0 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.item-options form button { min-height: 46px; border-radius: 9px; font-size: 15px; font-weight: 600; color: var(--text); background: #343542; }
+.item-options form .confirm-removal { background: #ffacb3; color: #380b12; }
+.item-options form button:active { filter: brightness(.85); }
 .library-page #prompt-editor { background: #191a24; border: 1px solid #b19aff55; padding: 22px; border-radius: 14px; overflow-wrap: anywhere; }
 .library-page .library-toggle form, .library-page .project-prompt-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .library-page form :is(input:not([type=checkbox]), textarea, select) { width: 100%; min-width: 0; font-size: 15px; padding: 10px; border-radius: 9px; }
@@ -69,6 +73,8 @@ body.library-page { padding: 0; background: #0e0f15; }
   .library-page .comment-header nav { gap: 15px; }
   .library-page .comment-header nav a { font-size: 12px; }
   .library-heading > div { width: 100%; }
-  .library-page .saved-prompt-actions { gap: 6px; }
-  .item-options > div { left: auto; right: 0; transform: none; }
+  .library-page .saved-prompt-actions { gap: 8px; }
+  .item-options summary { width: 100%; border: 1px solid #ffacb337; }
+  .library-page .project-step-move button { width: 44px; min-height: 44px; }
+
 }

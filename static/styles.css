@@ -5,9 +5,12 @@ body { min-height: 100vh; margin: 0; color: var(--text); background: var(--bg); 
 body:not(.home-body) { display: grid; grid-template-rows: 1fr auto; place-items: center; padding: 30px 18px; }
 .beta-label { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid #b19aff38; border-radius: 999px; background: #b19aff0d; color: #c9baff; font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: .025em; white-space: nowrap; }
 .beta-label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); }
-body > .beta-label { margin: 24px auto 0; }
+.app-preferences { display: flex; align-items: center; gap: 12px; }
+#button-sounds { background: transparent; cursor: pointer; color: var(--muted); border: none; min-height: 44px; padding: 0 6px; font-size: 12px; }
+#button-sounds:hover, #button-sounds:focus-visible { color: var(--cyan); }
+body > .app-preferences { margin: 24px auto 0; }
 .home-body.studio { display: flex; flex-direction: column; }
-.studio > .beta-label { margin: auto auto 28px; }
+.studio > .app-preferences { margin: auto auto 28px; }
 a { color: inherit; }
 button, input { font: inherit; }
 button { touch-action: manipulation; }

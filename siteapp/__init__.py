@@ -77,11 +77,13 @@ def create_app():
         STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET"),
         STRIPE_PREMIUM_PRICE_ID=os.environ.get("STRIPE_PREMIUM_PRICE_ID"),
         OPENAI_API_KEY=os.environ.get("OPENAI_API_KEY"),
-        OPENAI_MODEL=os.environ.get("OPENAI_MODEL") or "gpt-5.4-mini",
+        OPENAI_MODEL=os.environ.get("OPENAI_MODEL", "").strip() or "gpt-5.4-mini",
         PORT=port,
         PUBLIC_BASE_URL=public_base_url,
         ADSENSE_CLIENT_ID=adsense_client_id,
     )
+    if not app.config["OPENAI_API_KEY"]:
+        app.logger.warning("OPENAI_API_KEY is missing or empty. OpenAI prompt generation is disabled.")
     if not persistent_secret_key:
         app.logger.warning("SECRET_KEY is unset; sessions will expire when this process restarts. Configure a persistent random key.")
     if not local_host and public_url.scheme != "https":
