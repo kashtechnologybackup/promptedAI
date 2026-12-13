@@ -8,7 +8,7 @@ The public **Feed** at `/feed` lets signed-in users post funny prompts, optional
 
 Community prompts have categories, can be filtered by category, and can be rated from one to five stars by other signed-in users. The homepage highlights the highest-rated prompts. Signed-in users can create private prompt folders at `/saved-prompts` and save any community prompt into them from the Feed. Basic accounts can create one folder; active Premium accounts can create ten.
 
-Signed-in users can suggest AI tools through the **Suggest a tool** form. Free accounts get one suggestion; Premium subscribers can send unlimited suggestions. Requests and subscription state are stored alongside accounts. Stripe Checkout handles the $5 USD/month subscription; signed Stripe webhooks activate or remove Premium access.
+Signed-in users can suggest AI tools through the **Suggest a tool** form. Free accounts get one suggestion; Premium subscribers can send unlimited suggestions. Requests and subscription state are stored alongside accounts. Stripe Checkout handles the $10 USD/month subscription; signed Stripe webhooks activate or remove Premium access.
 
 ## Run locally
 
@@ -100,7 +100,7 @@ For deployment, use private `ADMIN_PASSWORD_HASH` and `SECRET_KEY` values, enabl
 
 ## Stripe Premium billing
 
-In Stripe, create a **Premium** product with a recurring price of **$5 USD monthly**. Use that recurring Price ID (it starts with `price_`) as `STRIPE_PREMIUM_PRICE_ID`. Keep Stripe in test mode until you are ready to accept real charges. Enable invoice history and payment method updates in the Stripe Customer Portal for each Stripe mode you use. Use the standard billing.stripe.com domain. Under Account → Subscription & billing, users can open the portal or confirm cancellation directly in the app. The app sets cancel_at_period_end on the connected subscription without requiring portal cancellation permissions. If you also enable cancellation in the portal, select end of billing period. Stripe’s subscription webhooks keep Premium active through the paid period and remove it when the subscription ends.
+In Stripe, create a **Premium** product with a recurring price of **$10 USD monthly**. Use that recurring Price ID (it starts with `price_`) as `STRIPE_PREMIUM_PRICE_ID`. Keep Stripe in test mode until you are ready to accept real charges. Enable invoice history and payment method updates in the Stripe Customer Portal for each Stripe mode you use. Use the standard billing.stripe.com domain. Under Account → Subscription & billing, users can open the portal or confirm cancellation directly in the app. The app sets cancel_at_period_end on the connected subscription without requiring portal cancellation permissions. If you also enable cancellation in the portal, select end of billing period. Stripe’s subscription webhooks keep Premium active through the paid period and remove it when the subscription ends.
 
 Set `ADMIN_NOTIFICATION_EMAIL` to the admin inbox. The Stripe webhook endpoint must include `invoice.paid`; each positive-amount paid subscription invoice sends one email notification to the admin. If delivery fails, the webhook responds with a retryable error so Stripe can retry.
 

@@ -8,3 +8,4 @@ USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 DUMMY_PASSWORD_HASH = generate_password_hash("not-a-real-user-password")
 LOGIN_LIMIT = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
+PREMIUM_MONTHLY_USD = 10

@@ -3,6 +3,7 @@
 import stripe
 from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
+from .constants import PREMIUM_MONTHLY_USD
 from .db import get_db
 from .mailer import send_email
 
@@ -72,11 +73,11 @@ def register_billing_routes(app):
             if not (
                 configured_price.get("active")
                 and configured_price.get("currency") == "usd"
-                and configured_price.get("unit_amount") == 500
+                and configured_price.get("unit_amount") == PREMIUM_MONTHLY_USD * 100
                 and recurring.get("interval") == "month"
                 and recurring.get("interval_count", 1) == 1
             ):
-                flash("The configured Stripe price must be an active $5 USD monthly price.", "error")
+                flash(f"The configured Stripe price must be an active ${PREMIUM_MONTHLY_USD} USD monthly price.", "error")
                 return redirect(url_for("subscription"))
             user = get_db().execute(
                 "SELECT id, stripe_customer_id FROM users WHERE id = ?", (g.user["id"],)

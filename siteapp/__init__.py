@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from flask import Flask, g, request, session
 from hmac import compare_digest
 
+from .constants import PREMIUM_MONTHLY_USD
 from .db import close_db, get_db, init_db
 from .avatars import AVATAR_OPTIONS
 from .security import csrf_token
@@ -158,6 +159,7 @@ def create_app():
     @app.context_processor
     def inject_template_helpers():
         return {
+            "premium_price": f"${PREMIUM_MONTHLY_USD}",
             "csrf_token": csrf_token,
             "current_user": lambda: getattr(g, "user", None),
             "avatar_options": AVATAR_OPTIONS,

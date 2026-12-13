@@ -44,6 +44,26 @@ class BillingCancellation(unittest.TestCase):
         with self.client.session_transaction() as session:
             session.update(user_id=1, session_version=0, csrf_token="test")
 
+    def test_checkout_requires_ten_dollar_monthly_price(self):
+        self.app.config.update(STRIPE_PREMIUM_PRICE_ID="price_monthly", PUBLIC_BASE_URL="https://example.org")
+        with self.app.app_context():
+            get_db().execute("UPDATE users SET subscription_plan = 'free', subscription_status = 'canceled'")
+            get_db().commit()
+        self.assertIn(b"Get Premium", self.client.get("/subscription").data)
+        self.assertIn(b"$10/month", self.client.get("/subscription").data)
+        price = dict(active=True, currency="usd", unit_amount=500, recurring={"interval": "month"})
+        with patch.object(stripe.Price, "retrieve", return_value=price), patch.object(
+            stripe.checkout.Session, "create", return_value=SimpleNamespace(url="https://checkout.stripe.com/test")
+        ) as checkout:
+            for amount in (500, 1000):
+                price["unit_amount"] = amount
+                response = self.client.post("/subscription/checkout", data={"csrf_token": "test"})
+                if amount == 500:
+                    self.assertEqual(response.location, "/subscription")
+                    checkout.assert_not_called()
+            checkout.assert_called_once()
+            self.assertEqual(checkout.call_args.kwargs["line_items"], [{"price": "price_monthly", "quantity": 1}])
+
     def cancel(self):
         return self.client.post("/subscription/cancel", data={"csrf_token": "test", "confirm": "cancel"})
 

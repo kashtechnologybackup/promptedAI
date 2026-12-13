@@ -37,7 +37,7 @@
           <section class="upgrade" {% if not cards %}id="results"{% endif %}>
             <h2>You’ve used today’s free tries</h2>
             <p>Upgrade for unlimited AI generations or come back after the reset. Your saved projects stay available.</p>
-            <a class="button" href="{{ url_for('subscription') }}">Explore Premium · $5/month →</a>
+            <a class="button" href="{{ url_for('subscription') }}">Explore Premium · {{ premium_price }}/month →</a>
           </section>
         {% else %}
         <form method="post" id="generator" action="{{ url_for('prompt_generator') }}#results">
