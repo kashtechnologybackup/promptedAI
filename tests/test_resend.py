@@ -1,11 +1,13 @@
 """Check Resend delivery and one-time sign-in without sending real email."""
 
+import json
 import os
 import smtplib
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
 from flask import Flask
@@ -24,12 +26,64 @@ class ResendSettings(unittest.TestCase):
             kwargs["instance_path"] = directory.name
             return Flask(*args, **kwargs)
 
-        env = dict(DATABASE_URL="", SECRET_KEY="test", PUBLIC_BASE_URL="http://localhost",
+        env = dict(RENDER="", DATABASE_URL="", SECRET_KEY="test", PUBLIC_BASE_URL="http://localhost",
                    RESEND_FROM="", RESEND_API_KEY="")
         env.update(settings)
         with patch.object(siteapp, "Flask", isolated_app), patch.object(siteapp, "load_local_environment"), \
                 patch.dict(os.environ, env):
             return siteapp.create_app()
+
+    def test_render_uses_https_for_sign_in(self):
+        app = self.make_app(RENDER="true", RESEND_API_KEY="re_test", RESEND_FROM="hello@example.org")
+        with patch("siteapp.mailer.urlopen") as send, patch("siteapp.mailer.smtplib.SMTP") as smtp:
+            send.return_value.__enter__.return_value.read.return_value = b'{"id":"accepted"}'
+            self.request_sign_in(app)
+            smtp.assert_not_called()
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "https://api.resend.com/emails")
+            self.assertEqual(request.get_header("Authorization"), "Bearer re_test")
+            data = json.loads(request.data)
+            self.assertEqual(data["from"], "hello@example.org")
+            self.assertEqual(data["to"], ["member@example.org"])
+            self.assertIn("/email-link?", data["text"])
+
+    def test_render_signup_resend_and_verify(self):
+        app = self.make_app(RENDER="true", RESEND_API_KEY="re_test", RESEND_FROM="<hello@example.org>",
+                            PUBLIC_BASE_URL="https://example.org")
+        client = app.test_client()
+        client.get("/register")
+        with client.session_transaction() as session:
+            csrf = session["csrf_token"]
+        with patch("siteapp.mailer.urlopen") as send:
+            send.return_value.__enter__.return_value.read.return_value = b'{"id":"accepted"}'
+            page = client.post("/register", data=dict(username="member", email="person@example.org",
+                password="example-pass123", confirm_password="example-pass123", csrf_token=csrf),
+                follow_redirects=True)
+            self.assertIn(b"Resend verification email", page.data)
+            with client.session_transaction() as session:
+                csrf = session["csrf_token"]
+            resent = client.post("/subscription/verify-email", data=dict(csrf_token=csrf, return_to="account"))
+            self.assertEqual(resent.location, "/account")
+            messages = [json.loads(call.args[0].data) for call in send.call_args_list]
+        old, new = [msg["text"].splitlines()[2] for msg in messages]
+        self.assertEqual(messages[1]["from"], "hello@example.org")
+        self.assertTrue(new.startswith("https://example.org/email-link?"))
+        self.assertEqual(client.get(old).status_code, 400)
+        self.assertEqual(client.get(new).status_code, 200)
+        token = parse_qs(urlsplit(new).query)["token"][0]
+        result = client.post("/email-link", data=dict(token=token, csrf_token=csrf), follow_redirects=True)
+        self.assertIn(b"Your email is verified", result.data)
+        self.assertNotIn(b"Resend verification email", result.data)
+
+    def test_render_rejection_rolls_back_token(self):
+        app = self.make_app(RENDER="true", RESEND_API_KEY="re_test")
+        failure = HTTPError("https://api.resend.com/emails", 403, "private details", {}, None)
+        with patch("siteapp.mailer.urlopen", side_effect=failure), self.assertLogs(app.logger, "WARNING") as logs:
+            self.request_sign_in(app)
+        self.assertIn("HTTP 403", str(logs.output))
+        self.assertNotIn("private details", str(logs.output))
+        with app.app_context():
+            self.assertEqual(siteapp.get_db().execute("SELECT COUNT(*) FROM magic_link_tokens").fetchone()[0], 0)
 
     def test_resend_delivery(self):
         app = self.make_app(RESEND_API_KEY="re_test")

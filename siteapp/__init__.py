@@ -16,7 +16,7 @@ from .security import csrf_token
 
 
 def load_local_environment(env_path):
-    """Load simple KEY=VALUE entries without replacing shell environment values."""
+    """Prefer environment variables, treating blank app and provider settings as missing."""
     try:
         lines = env_path.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
@@ -33,12 +33,20 @@ def load_local_environment(env_path):
             continue
         if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
             value = value[1:-1]
-        os.environ.setdefault(key, value)
+        if key in {"OPENAI_API_KEY", "SECRET_KEY", "RESEND_API_KEY", "RESEND_FROM"} and not os.environ.get(key, "").strip():
+            os.environ[key] = value
+        else:
+            os.environ.setdefault(key, value)
+
+
+def load_app_environment(project_root):
+    load_local_environment(Path("/etc/secrets/.env"))
+    load_local_environment(project_root / ".env")
 
 
 def create_app():
     project_root = Path(__file__).resolve().parent.parent
-    load_local_environment(project_root / ".env")
+    load_app_environment(project_root)
     persistent_secret_key = os.environ.get("SECRET_KEY")
     port = int(os.environ.get("PORT", "5001"))
     public_base_url = os.environ.get("PUBLIC_BASE_URL", f"http://127.0.0.1:{port}")
@@ -70,6 +78,7 @@ def create_app():
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=secure_session_cookie,
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+        RESEND_USE_HTTPS=os.environ.get("RENDER") == "true",
         RESEND_API_KEY=os.environ.get("RESEND_API_KEY", "").strip(),
         RESEND_FROM=os.environ.get("RESEND_FROM", "").strip() or "PromptedAI <onboarding@resend.dev>",
         ADMIN_NOTIFICATION_EMAIL=os.environ.get("ADMIN_NOTIFICATION_EMAIL", "").strip(),
@@ -82,6 +91,11 @@ def create_app():
         PUBLIC_BASE_URL=public_base_url,
         ADSENSE_CLIENT_ID=adsense_client_id,
     )
+    if app.config["RESEND_USE_HTTPS"]:
+        if not app.config["RESEND_API_KEY"]:
+            app.logger.warning("Email disabled: set RESEND_API_KEY on the Render web service.")
+        elif app.config["RESEND_FROM"].lower().rstrip(">").endswith("@resend.dev"):
+            app.logger.warning("Resend test sender in use: set RESEND_FROM to a verified domain.")
     if not app.config["OPENAI_API_KEY"]:
         app.logger.warning("OPENAI_API_KEY is missing or empty. OpenAI prompt generation is disabled.")
     if not persistent_secret_key:

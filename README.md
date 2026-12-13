@@ -44,7 +44,7 @@ After signing in at `/admin`, choose **Open Premium workspace** to use Premium f
 
 ## Email verification and magic links
 
-Set `RESEND_API_KEY` in the private `.env` file and restart the app. Shell environment variables take precedence. The app sends email only through Resend with STARTTLS on port 587. Without a key the app cannot send or issue email links.
+Set `RESEND_API_KEY` in the private `.env` file and restart the app. Shell environment variables take precedence. On Render, configure RESEND_API_KEY, RESEND_FROM and PUBLIC_BASE_URL on the web service. Render uses the Resend HTTPS API. Local development uses SMTP with STARTTLS on port 587. Without a key the app cannot send or issue email links.
 
 The default sender `onboarding@resend.dev` can send to your Resend account email or [Resend’s test addresses](https://resend.com/docs/dashboard/emails/send-test-emails). To reach other inboxes, [verify your domain](https://resend.com/docs/dashboard/domains/introduction) and set `RESEND_FROM` to an address on that domain.
 

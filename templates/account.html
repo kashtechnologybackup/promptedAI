@@ -22,6 +22,18 @@
           {% if messages %}{% for category, message in messages %}<p class="flash {{ category }}" role="status">{{ message }}</p>{% endfor %}{% endif %}
         {% endwith %}
 
+        {% if not session.get('is_admin') and current_user().email and not current_user().email_verified %}
+          <section class="billing-note">
+            <h2>Verify your email</h2>
+            <p>Use the newest link sent to {{ current_user().email }}. It expires after 15 minutes.</p>
+            <form method="post" action="{{ url_for('send_subscription_verification') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="return_to" value="account">
+              <button class="button submit" type="submit">Resend verification email</button>
+            </form>
+            <a class="back-link" href="{{ url_for('settings', _anchor='email-title') }}">Change email address</a>
+          </section>
+        {% endif %}
         <nav class="account-feature-links" aria-label="Account features">
           {% if session.get('is_admin') %}
             <a class="feature-link" href="{{ url_for('admin_dashboard') }}"><strong>Admin dashboard</strong><span>Manage accounts and review posts →</span></a>

@@ -1,5 +1,6 @@
 """Resend delivery and one-time email-link creation."""
 
+import json
 import secrets
 import smtplib
 import ssl
@@ -7,6 +8,9 @@ import time
 from email.message import EmailMessage
 from email.utils import parseaddr
 from hashlib import sha256
+
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 import certifi
 from flask import current_app, url_for
@@ -37,15 +41,32 @@ def send_email(recipient, subject, body):
     try:
         context = ssl.create_default_context()
         context.load_verify_locations(cafile=certifi.where())
+        if current_app.config["RESEND_USE_HTTPS"]:
+            request = Request(
+                "https://api.resend.com/emails",
+                headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json",
+                         "User-Agent": "PromptedAI/1.0"},
+                data=json.dumps({"from": str(message["From"]), "to": [recipient],
+                                 "subject": subject, "text": body}).encode("utf-8"),
+            )
+            with urlopen(request, timeout=15, context=context) as response:
+                result = json.loads(response.read(65536))
+                if isinstance(result, dict) and result.get("id"):
+                    return True
+                current_app.logger.warning("Resend did not return a message ID")
+                return False
         with smtplib.SMTP("smtp.resend.com", 587, timeout=15) as client:
             client.starttls(context=context)
             client.login("resend", api_key)
             client.send_message(message)
         return True
-    except (OSError, smtplib.SMTPException) as error:
+    except HTTPError as error:
+        current_app.logger.warning("Resend HTTPS delivery failed (HTTP %s)", error.code)
+        error.close()
+        return False
+    except (OSError, ValueError, smtplib.SMTPException) as error:
         # Provider messages can contain the recipient or the Resend account address.
-        current_app.logger.warning("Resend delivery failed (%s, SMTP code %s)",
-                                   type(error).__name__, getattr(error, "smtp_code", "unavailable"))
+        current_app.logger.warning("Resend delivery failed (%s)", type(error).__name__)
         return False
 
 

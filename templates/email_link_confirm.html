@@ -25,7 +25,13 @@
       {% else %}
         <p class="eyebrow">Link expired</p><h1 class="admin-title">Request a new link</h1>
         <p class="admin-copy">This link is invalid, expired, or already used.</p>
-        <a class="button" href="{{ url_for('magic_link') }}">Request sign-in link</a>
+        {% if current_user() %}
+          <a class="button" href="{{ url_for('account') }}">Go to your account</a>
+        {% else %}
+          <p class="admin-copy">To verify your email, sign in with your password and choose Resend verification email on your account page.</p>
+          <a class="button" href="{{ url_for('login') }}">Sign in with password</a>
+          <a class="back-link" href="{{ url_for('magic_link') }}">Already verified? Request a sign-in link</a>
+        {% endif %}
       {% endif %}
     </section></main>
     {% include '_beta.html' %}

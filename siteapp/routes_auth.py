@@ -131,6 +131,7 @@ def register_auth_routes(app):
         if not g.user["email"]:
             flash("Add your email address to receive a verification link.", "error")
             return redirect(url_for("settings", _anchor="email-title"))
+        destination = "account" if request.form.get("return_to") == "account" else "subscription"
         now = time.time()
         ip_key = client_ip_key()
         if count_recent_attempts("magic_link_attempts", ip_key, now) >= LOGIN_LIMIT:
@@ -138,11 +139,14 @@ def register_auth_routes(app):
         else:
             record_attempt("magic_link_attempts", ip_key, now)
             if create_email_link(g.user["id"], g.user["email"], "verify_email"):
-                session["subscription_verification"] = g.user["id"]
+                if destination == "subscription":
+                    session["subscription_verification"] = g.user["id"]
+                else:
+                    session.pop("subscription_verification", None)
                 flash("Check your inbox and confirm the newest link within 15 minutes.", "success")
             else:
                 flash(verification_error(), "error")
-        return redirect(url_for("subscription"))
+        return redirect(url_for(destination))
 
     @app.route("/email-link", methods=["GET", "POST"])
     def confirm_email_link():
@@ -179,8 +183,7 @@ def register_auth_routes(app):
                 return render_template("email_link_confirm.html", valid=False), 400
             return render_template("email_link_confirm.html", valid=True, entry=entry, token=token)
         if not valid:
-            flash("This link is invalid or expired. Request a new one.", "error")
-            return redirect(url_for("magic_link"))
+            return render_template("email_link_confirm.html", valid=False), 400
 
         database = get_db()
         database.execute("BEGIN IMMEDIATE")
