@@ -26,11 +26,13 @@
           <section class="billing-note">
             <h2>Verify your email</h2>
             <p>Use the newest link sent to {{ current_user().email }}. It expires after 15 minutes.</p>
-            <form method="post" action="{{ url_for('send_subscription_verification') }}">
+            <form data-verification method="post" action="{{ url_for('send_subscription_verification') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="return_to" value="account">
               <button class="button submit" type="submit">Resend verification email</button>
+              <p class="flash" role="status" aria-live="polite" hidden></p>
             </form>
+            <script defer src="{{ url_for('static', filename='verification.js') }}"></script>
             <a class="back-link" href="{{ url_for('settings', _anchor='email-title') }}">Change email address</a>
           </section>
         {% endif %}

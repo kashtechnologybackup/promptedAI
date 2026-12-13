@@ -79,10 +79,12 @@
         {% if not is_premium and not current_user().email_verified %}
           {% if current_user().email %}
             <p>Verify <strong>{{ current_user().email }}</strong> to start Premium checkout.</p>
-            <form method="post" action="{{ url_for('send_subscription_verification') }}">
+            <form data-verification method="post" action="{{ url_for('send_subscription_verification') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="button submit" type="submit">Send verification link</button>
+              <p class="flash" role="status" aria-live="polite" hidden></p>
             </form>
+            <script defer src="{{ url_for('static', filename='verification.js') }}"></script>
             <a class="back-link" href="{{ url_for('settings', _anchor='email-title') }}">Change email address</a>
           {% else %}
             <p>Add and verify your email address to start Premium checkout.</p>

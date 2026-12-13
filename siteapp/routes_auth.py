@@ -135,7 +135,8 @@ def register_auth_routes(app):
         now = time.time()
         ip_key = client_ip_key()
         if count_recent_attempts("magic_link_attempts", ip_key, now) >= LOGIN_LIMIT:
-            flash("Too many email requests. Wait 15 minutes before trying again.", "error")
+            message = "Too many email requests. Wait 15 minutes before trying again."
+            status = 429
         else:
             record_attempt("magic_link_attempts", ip_key, now)
             if create_email_link(g.user["id"], g.user["email"], "verify_email"):
@@ -143,9 +144,14 @@ def register_auth_routes(app):
                     session["subscription_verification"] = g.user["id"]
                 else:
                     session.pop("subscription_verification", None)
-                flash("Check your inbox and confirm the newest link within 15 minutes.", "success")
+                message = "Check your inbox and spam folder. Confirm the newest link within 15 minutes."
+                status = 200
             else:
-                flash(verification_error(), "error")
+                message = verification_error()
+                status = 503
+        if request.accept_mimetypes.best == "application/json":
+            return {"message": message}, status
+        flash(message, "success" if status == 200 else "error")
         return redirect(url_for(destination))
 
     @app.route("/email-link", methods=["GET", "POST"])

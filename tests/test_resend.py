@@ -222,6 +222,34 @@ class ResendSettings(unittest.TestCase):
         self.assertNotIn(b"Send verification link", page.data)
         self.assertEqual(client.get(link).status_code, 400)
 
+    def test_inline_verification_feedback(self):
+        app = self.make_app(RESEND_API_KEY="re_test", RESEND_FROM="hello@example.org")
+        with app.app_context():
+            db = siteapp.get_db()
+            db.execute("""INSERT INTO users (username, password_hash, email, email_verification_expires_at)
+                          VALUES ('member', 'unused', 'member@example.org', ?)""", (time.time()+3600,))
+            db.commit()
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(user_id=1, csrf_token="test")
+        for page in ("/account", "/subscription"):
+            self.assertIn(b"verification.js", client.get(page).data)
+
+        def submit():
+            return client.post("/subscription/verify-email", data={"csrf_token": "test"},
+                               headers={"Accept": "application/json"})
+
+        with patch("siteapp.mailer.send_email", side_effect=[True, False]) as send:
+            response = submit()
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Check your inbox", response.json["message"])
+            response = submit()
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("couldn’t send", response.json["message"])
+            with patch("siteapp.routes_auth.LOGIN_LIMIT", 1):
+                self.assertEqual(submit().status_code, 429)
+            self.assertEqual(send.call_count, 2)
+
     def test_subscription_verification_requires_session_and_csrf(self):
         app = self.make_app(RESEND_API_KEY="re_test")
         client = app.test_client()

@@ -93,6 +93,7 @@ def create_email_link(user_id, recipient, purpose):
         (token_hash, purpose, expires_at, user_id, recipient, purpose, purpose, time.time()),
     )
     if issued.rowcount != 1:
+        current_app.logger.warning("Email link was not issued: account or verification deadline did not match")
         database.rollback()
         return False
     relative_url = url_for("confirm_email_link", token=token)
