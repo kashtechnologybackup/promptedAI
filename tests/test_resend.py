@@ -26,7 +26,7 @@ class ResendSettings(unittest.TestCase):
             kwargs["instance_path"] = directory.name
             return Flask(*args, **kwargs)
 
-        env = dict(RENDER="", DATABASE_URL="", SECRET_KEY="test", PUBLIC_BASE_URL="http://localhost",
+        env = dict(RENDER="", BASE_URL="", DATABASE_URL="", SECRET_KEY="test", PUBLIC_BASE_URL="http://localhost",
                    RESEND_FROM="", RESEND_API_KEY="")
         env.update(settings)
         with patch.object(siteapp, "Flask", isolated_app), patch.object(siteapp, "load_local_environment"), \
@@ -171,8 +171,14 @@ class ResendSettings(unittest.TestCase):
         self.assertEqual(app.test_client().get(link).status_code, 400)
 
     def test_magic_link_returns_to_configured_https_home(self):
+        self.check_magic_link_home(PUBLIC_BASE_URL="https://example.org/")
+
+    def test_magic_link_prefers_base_url(self):
+        self.check_magic_link_home(BASE_URL=" https://example.org/ ", PUBLIC_BASE_URL="https://old.example")
+
+    def check_magic_link_home(self, **settings):
         base = "https://example.org/"
-        app = self.make_app(RESEND_API_KEY="re_test", PUBLIC_BASE_URL=base)
+        app = self.make_app(RESEND_API_KEY="re_test", **settings)
         with patch("siteapp.mailer.send_email", return_value=True) as send:
             self.request_sign_in(app)
         link = send.call_args.args[2].splitlines()[2]

@@ -50,7 +50,11 @@ def create_app():
     load_app_environment(project_root)
     persistent_secret_key = os.environ.get("SECRET_KEY")
     port = int(os.environ.get("PORT", "5001"))
-    public_base_url = os.environ.get("PUBLIC_BASE_URL", f"http://127.0.0.1:{port}")
+    public_base_url = (
+        os.environ.get("BASE_URL", "").strip()
+        or os.environ.get("PUBLIC_BASE_URL", "").strip()
+        or f"http://127.0.0.1:{port}"
+    ).rstrip("/")
     public_url = urlsplit(public_base_url)
     local_host = public_url.hostname in {"localhost", "127.0.0.1", "::1"}
     secure_session_cookie = (

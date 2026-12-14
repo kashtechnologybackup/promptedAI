@@ -44,13 +44,13 @@ After signing in at `/admin`, choose **Open Premium workspace** to use Premium f
 
 ## Email verification and magic links
 
-Set `RESEND_API_KEY` in the private `.env` file and restart the app. Shell environment variables take precedence. On Render, configure RESEND_API_KEY, RESEND_FROM and PUBLIC_BASE_URL on the web service. Render uses the Resend HTTPS API. Local development uses SMTP with STARTTLS on port 587. Without a key the app cannot send or issue email links.
+Set `RESEND_API_KEY` in the private `.env` file and restart the app. Shell environment variables take precedence. On Render, configure RESEND_API_KEY, RESEND_FROM and BASE_URL on the web service. Render uses the Resend HTTPS API. Local development uses SMTP with STARTTLS on port 587. Without a key the app cannot send or issue email links.
 
 The default sender `onboarding@resend.dev` can send to your Resend account email or [Resend’s test addresses](https://resend.com/docs/dashboard/emails/send-test-emails). To reach other inboxes, [verify your domain](https://resend.com/docs/dashboard/domains/introduction) and set `RESEND_FROM` to an address on that domain.
 
 New accounts receive an email verification link and must verify within 24 hours or the account is deleted. Expired unverified accounts are cleaned up during site activity, at most once per minute per app worker. Once verified, users can request passwordless sign-in from **Email me a link** on the login page. Each link expires after 15 minutes and can be used once. Email addresses must be verified before magic-link sign-in or Premium checkout is available. A local URL such as `http://127.0.0.1:5001` only works when the user opens the link on the same computer running Flask.
 
-For deployment, set a long, persistent random `SECRET_KEY`, set `PUBLIC_BASE_URL` to the public HTTPS origin, and keep `.env` private. HTTPS automatically enables secure session cookies; session cookies are HTTP-only and use `SameSite=Lax`.
+For deployment, set a long, persistent random `SECRET_KEY`, set `BASE_URL` to the public HTTPS origin, and keep `.env` private. Magic links, sign-in redirects and billing return URLs use this origin. If `BASE_URL` is blank or unset, the app uses `PUBLIC_BASE_URL` for compatibility. HTTPS automatically enables secure session cookies; session cookies are HTTP-only and use `SameSite=Lax`.
 
 ## Google AdSense
 
@@ -110,7 +110,7 @@ Set these environment variables before starting the app:
 export STRIPE_SECRET_KEY='sk_test_...'
 export STRIPE_PREMIUM_PRICE_ID='price_...'
 export STRIPE_WEBHOOK_SECRET='whsec_...'
-export PUBLIC_BASE_URL='https://your-domain.example'
+export BASE_URL='https://your-domain.example'
 ```
 
 In Stripe Workbench, add a webhook endpoint at `https://your-domain.example/stripe/webhook` and subscribe it to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`. For local development, Stripe CLI can forward those events to `http://127.0.0.1:5001/stripe/webhook`. Configure the Stripe customer portal in Stripe Dashboard if subscribers should manage or cancel their plans. Never put secret keys in source code or commit them.
