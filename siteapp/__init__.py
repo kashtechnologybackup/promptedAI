@@ -91,7 +91,7 @@ def create_app():
         STRIPE_SECRET_KEY=os.environ.get("STRIPE_SECRET_KEY"),
         STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET"),
         STRIPE_PREMIUM_PRICE_ID=os.environ.get("STRIPE_PREMIUM_PRICE_ID"),
-        OPENAI_API_KEY=os.environ.get("OPENAI_API_KEY"),
+        OPENAI_API_KEY=os.environ.get("OPENAI_API_KEY", "").strip(),
         OPENAI_MODEL=os.environ.get("OPENAI_MODEL", "").strip() or "gpt-5.4-mini",
         PORT=port,
         PUBLIC_BASE_URL=public_base_url,

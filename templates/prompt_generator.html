@@ -57,7 +57,7 @@
       <form id="results" action="{{ url_for('save_generated_prompt') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row"><h2>Five prompts</h2><a href="#destination" id="jump">Save selected (0) ↓</a></div>
-        {% if template_used %}<p role="status">AI couldn’t generate a set. These five templates use your brief.{% if remaining is not none %} No try was used.{% endif %}</p>{% endif %}
+        {% if template_used %}<p role="status">{{ g.get("ai_failure", "AI couldn’t generate a set.") }} These five templates use your brief.{% if remaining is not none %} No try was used.{% endif %}</p>{% endif %}
         {% if remaining == 0 %}<p class="last-try">This is your last free set today. You can still edit, copy and save all five cards. <a href="{{ url_for('subscription') }}">Upgrade for more →</a></p>{% endif %}
         <p>Pick your favorites. Copying or saving includes all three steps.</p>
         {% for card in cards %}

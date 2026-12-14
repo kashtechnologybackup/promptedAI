@@ -1,4 +1,5 @@
 import json
+from http.client import HTTPException
 import platform
 import shutil
 import ssl
@@ -8,6 +9,35 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import certifi
+from flask import g
+
+
+def _failed(app, reason, message):
+    # Never log provider error bodies. They can contain credentials or user input.
+    app.logger.warning("OpenAI generation failed (%s)", reason)
+    g.ai_failure = message
+    return None
+
+
+def _provider_failure(app, error):
+    try:
+        with error:
+            payload = json.loads(error.read(16384))
+        code = payload.get("error", {}).get("code")
+    except (ValueError, AttributeError, OSError, HTTPException):
+        code = None
+    status = error.code
+    if code == "insufficient_quota":
+        return _failed(app, "insufficient_quota", "The site’s AI service has reached its usage limit.")
+    if status in (401, 403, 404) or code == "model_not_found":
+        return _failed(app, f"HTTP {status} check API key and model access",
+                       "The site can’t access its AI model. Please contact support.")
+    if status == 429:
+        return _failed(app, "rate limit", "The AI service is busy. Try again in a minute.")
+    if code == "context_length_exceeded":
+        return _failed(app, "context length", "Shorten the input and try again.")
+    return _failed(app, f"HTTP {status}", "The AI service couldn’t complete this request. Try again later.")
+
 
 
 def local_ai_supported():
@@ -55,11 +85,12 @@ def generate_text(app, instructions, user_input, max_tokens, *, output_format=No
         method="POST",
     )
     try:
-        with urlopen(outbound, timeout=35, context=ssl.create_default_context(cafile=certifi.where())) as response:
+        with urlopen(outbound, timeout=65, context=ssl.create_default_context(cafile=certifi.where())) as response:
             result = json.loads(response.read(1_000_000).decode("utf-8"))
         if result.get("status") == "incomplete":
-            app.logger.warning("OpenAI response was incomplete")
-            return None
+            return _failed(app, "incomplete", "The AI response was cut short. Try a smaller task.")
+        if not isinstance(result.get("output"), list):
+            return _failed(app, "missing output", "The AI service returned no result. Try again.")
         text_parts = [
             part.get("text", "")
             for item in result.get("output", [])
@@ -72,8 +103,10 @@ def generate_text(app, instructions, user_input, max_tokens, *, output_format=No
             app.logger.warning("OpenAI returned no prompt text (status: %s)", result.get("status"))
         return answer
     except HTTPError as error:
-        app.logger.warning("OpenAI request failed with HTTP %s", error.code)
-        return None
-    except (URLError, TimeoutError, json.JSONDecodeError, UnicodeError) as error:
-        app.logger.warning("OpenAI request failed (%s)", type(error).__name__)
-        return None
+        return _provider_failure(app, error)
+    except (TimeoutError, URLError) as error:
+        if isinstance(getattr(error, "reason", error), TimeoutError):
+            return _failed(app, "timeout", "The AI service took too long. Try again.")
+        return _failed(app, "connection", "The site couldn’t connect to AI. Try again later.")
+    except (HTTPException, OSError, ValueError, AttributeError, TypeError) as error:
+        return _failed(app, type(error).__name__, "The AI response couldn’t be read. Try again.")

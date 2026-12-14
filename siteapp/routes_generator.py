@@ -219,7 +219,7 @@ def register_generator_routes(app):
                             finish_try(g.user["id"], request_id, saved)
                     if saved:
                         return redirect(url_for("project_result", result_id=result_id), code=303)
-                    error = "No result was saved. No try was used. Try again or export the prompt."
+                    error = g.get("ai_failure", "No result was saved.") + " No try was used. Try again or export the prompt."
         return render_template(
             "project_export.html", folder=folder, count=len(items), brief=brief, digest=digest,
             kinds=RESULT_TYPES, kind=kind, goal=goal, audience=audience, details=details,

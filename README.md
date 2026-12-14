@@ -1,6 +1,6 @@
 # PromptedAI
 
-A mobile-friendly directory for discovering AI tools, with user accounts and a protected admin area. The directory supports search and category filters and links to each provider’s website. It does not call an AI model API or require an AI API key.
+A mobile-friendly directory for discovering AI tools, with user accounts and a protected admin area. The directory supports search and category filters and links to each provider’s website. Browsing the directory needs no AI key. The hosted Prompt Generator and AI Project Builder use OpenAI.
 
 Each tool has a public comments page. Signed-in users can post comments; comments are stored in the configured database and shown to all visitors.
 
@@ -91,6 +91,8 @@ The migration copies the existing app tables and preserves numeric IDs. It stops
 ## Prompt Generator and planner
 
 Basic accounts get three successful AI generations per day, resetting at midnight UTC. Each generation produces five cards. Template fallbacks do not count. Active and trialing Premium members have unlimited generations.
+
+On Render, run `gunicorn app:app` from the repository root. The included `gunicorn.conf.py` allows 90 seconds for workers so the 65-second OpenAI timeout can return a message and release a reserved try. Check Render logs for `OpenAI generation failed` if requests fail.
 
 At `/prompt-generator`, signed-in users can generate prompts with OpenAI when `OPENAI_API_KEY` is configured. The default model is `gpt-5.4-mini`. Override it with `OPENAI_MODEL` if needed. Without a key, the server tries Apple Intelligence on Apple Silicon Macs running macOS 26 or later with Swift and the on-device model installed. Start Flask from a terminal with access to the model service. The first Swift run can take longer while the compiler builds its cache. Sign-in is required even when the generator falls back to a template.
 

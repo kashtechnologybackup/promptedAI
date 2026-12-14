@@ -4,12 +4,15 @@ import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from threading import Event
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from flask import Flask
 
 import siteapp
+from siteapp.ai import generate_text
 from siteapp.db import get_db
 
 
@@ -177,3 +180,24 @@ class GeneratorLimits(unittest.TestCase):
             self.assertEqual(result.result().status_code, 200)
         self.assertEqual(self.generate.call_count, 3)
         self.assertEqual(self.submit().status_code, 429)
+
+    @patch("siteapp.ai.urlopen")
+    def test_provider_errors_preserve_tries_and_hide_secrets(self, send):
+        self.generate.side_effect = generate_text
+        for status, code, notice in [(401, "invalid_api_key", "access its AI model"),
+                                     (429, "insufficient_quota", "usage limit"),
+                                     (429, "rate_limit_exceeded", "busy")]:
+            body = json.dumps({"error": {"code": code, "message": "private-value"}}).encode()
+            send.side_effect = HTTPError("https://example.org", status, "error", {}, BytesIO(body))
+            with self.assertLogs(self.app.logger, "WARNING") as logs:
+                page = self.submit().text
+            self.assertIn(notice, page)
+            self.assertIn("No try was used", page)
+            self.assertNotIn("private-value", page + str(logs.output))
+        send.side_effect = TimeoutError()
+        self.assertIn("took too long", self.submit().text)
+        send.side_effect = None
+        send.return_value.__enter__.return_value.read.return_value = json.dumps({
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": ANSWER}]}]
+        }).encode()
+        self.assertIn("Write version 0", self.submit().text)
