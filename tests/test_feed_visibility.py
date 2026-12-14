@@ -267,9 +267,63 @@ class FeedVisibility(unittest.TestCase):
         self.assertIn(b"3 remaining", failed.data)
         data["generation_id"] = "retry"
         generate.return_value = "<script>example()</script>"
-        result = self.client.post(url, data=data)
+        data.update(kind="app", goal="Studio booking", audience="Students", details="Calendar view")
+        response = self.client.post(url, data=data)
+        self.assertEqual(response.status_code, 303)
+        result_url = response.location
+        result = self.client.get(result_url)
         self.assertIn(b"&lt;script&gt;example()", result.data)
+        for choice in ("Website or app code", "Students", "Calendar view", "Studio booking"):
+            self.assertIn(choice, generate.call_args.args[2])
+        self.assertEqual(self.client.get(result_url + "?download=txt").text, generate.return_value)
+        folder = self.client.get("/saved-prompts?folder=1")
+        self.assertIn(b"Studio booking", folder.data)
+        self.assertIn(result_url.encode(), folder.data)
+        self.assertNotIn(b"Studio booking", self.client.get(url + "?download=txt").data)
+        self.assertNotIn(b"Studio booking", self.client.get("/projects").data)
         self.assertIn(b"Hidden body", generate.call_args.args[2].encode())
         self.client.post(url, data=data)
         self.assertEqual(generate.call_count, 2)
         self.assertIn(b"2 remaining", self.client.get(url).data)
+        with self.client.session_transaction() as session:
+            session.update(user_id=2, session_version=0, csrf_token="test")
+        self.assertEqual(self.client.get(result_url).status_code, 404)
+        self.assertEqual(self.client.get(result_url + "?download=txt").status_code, 404)
+        delete = dict(action="delete", csrf_token="test")
+        self.assertEqual(self.client.post(result_url, data=delete).status_code, 404)
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        self.assertEqual(self.client.post(result_url, data=delete).status_code, 302)
+        self.assertEqual(self.client.get(result_url).status_code, 404)
+        self.assertIn(b"Public content", self.client.get(url).data)
+
+    @patch("siteapp.routes_generator.generate_text")
+    def test_result_versions_and_invalid_choices(self, generate):
+        url = "/saved-prompts/folders/1/export"
+        self.client.application.config.update(OPENAI_API_KEY="test")
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+
+        def form():
+            page = self.client.get(url).text
+            return dict(re.findall(r'name="(digest|generation_id|csrf_token)" value="([^"]+)"', page))
+
+        self.assertIn("Choose a result type", self.client.post(url, data=dict(form(), kind="bad")).text)
+        invalid = dict(form(), details="<script>bad</script>")
+        self.assertIn("Use plain text", self.client.post(url, data=invalid).text)
+        generate.assert_not_called()
+        self.assertIn("3 remaining", self.client.get(url).text)
+        generate.side_effect = ["First version", "Second version"]
+        first = self.client.post(url, data=dict(form(), kind="plan")).location
+        second = self.client.post(url, data=dict(form(), kind="document")).location
+        self.assertNotEqual(first, second)
+        folder = self.client.get("/saved-prompts?folder=1").text
+        self.assertIn(first, folder)
+        self.assertIn(second, folder)
+        self.assertIn("First version", self.client.get(first).text)
+        self.assertIn("Second version", self.client.get(second).text)
+        with self.client.application.app_context():
+            db = get_db()
+            db.execute("DELETE FROM prompt_folders WHERE id = 1")
+            db.commit()
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM project_results").fetchone()[0], 0)

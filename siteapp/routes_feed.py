@@ -375,6 +375,17 @@ def register_feed_routes(app):
             for item in ordered_project_items(database, selected_folder["id"] if selected_folder else None):
                 if item["folder_id"] in items_by_folder:
                     items_by_folder[item["folder_id"]].append(item)
+        results_by_folder = {folder["id"]: [] for folder in visible_folders}
+        if visible_folders:
+            query = """SELECT r.id, r.folder_id, r.title, r.created_at
+                       FROM project_results r JOIN prompt_folders f ON f.id = r.folder_id
+                       WHERE f.user_id = ?"""
+            params = [g.user["id"]]
+            if selected_folder:
+                query += " AND f.id = ?"
+                params.append(selected_folder["id"])
+            for row in database.execute(query + " ORDER BY r.created_at DESC, r.id", params):
+                results_by_folder[row["folder_id"]].append(row)
         edit_id = request.args.get("edit_project_prompt")
         edit_kind = request.args.get("kind", "owner")
         selected_items = items_by_folder[selected_folder["id"]] if selected_folder else []
@@ -384,7 +395,7 @@ def register_feed_routes(app):
         )
         return render_template(
             "saved_prompts.html", folders=folders, visible_folders=visible_folders,
-            selected_folder=selected_folder, tools_by_slug=tools_by_slug,
+            selected_folder=selected_folder, tools_by_slug=tools_by_slug, results_by_folder=results_by_folder,
             editing_project_prompt=editing_project_prompt, items_by_folder=items_by_folder,
             selected_project_prompt_count=len(selected_items),
             project_prompt_limit=project_prompt_limit(g.user),

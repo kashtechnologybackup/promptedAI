@@ -95,12 +95,23 @@
                 </div>
                 {% if not selected_folder %}<a href="{{ url_for('saved_prompts', folder=folder.id) }}">Open project →</a>{% endif %}
                 {% if project_items %}
-                  <a class="library-add" href="{{ url_for('export_project', folder_id=folder.id) }}">Export project ↓</a>
+                  <a class="library-add" href="{{ url_for('export_project', folder_id=folder.id) }}">Export project · AI builder</a>
                 {% endif %}
                 {% if project_items|length < project_prompt_limit %}
                   <a class="library-add" href="{{ url_for('saved_prompts', add_prompt=1, folder=folder.id, _anchor='prompt-editor') }}">+ Add prompt</a>
                 {% endif %}
               </div>
+              {% if results_by_folder[folder.id] %}
+                <div class="final-results">
+                  <h3>Final results · Only you</h3>
+                  {% for result in results_by_folder[folder.id] %}
+                    <a href="{{ url_for('project_result', result_id=result.id) }}">
+                      <strong>{{ result.title }}</strong>
+                      <span>{{ result.created_at|string|truncate(16, true, '') }} UTC ↗</span>
+                    </a>
+                  {% endfor %}
+                </div>
+              {% endif %}
               {% if project_items or folder.is_public %}
                 <details class="project-share">
                   <summary>{{ 'Shared on Feed · Manage' if folder.feed_shared_at else 'Share on Feed' if project_items else 'Manage visibility' }}</summary>
@@ -198,7 +209,7 @@
               <summary>Delete “{{ selected_folder.name }}” folder</summary>
               <form method="post" action="{{ url_for('delete_prompt_folder', folder_id=selected_folder.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <p>This removes the folder and its saved references. The original community prompts stay in Feed.</p>
+                <p>This removes the folder, its final results and its saved prompts. The original community prompts stay in Feed.</p>
                 <button type="submit">Delete folder</button>
               </form>
             </details>

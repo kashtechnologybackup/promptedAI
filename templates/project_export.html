@@ -18,17 +18,35 @@
       <p class="eyebrow">Export project · {{ count }} {{ 'prompt' if count == 1 else 'prompts' }}</p>
       <h1>{{ folder.name }}</h1>
       {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
-      {% if result %}
-        <section class="panel project-step-content">
-          <h2>Generated result</h2>
-          <p>Save this draft before leaving. Review and test any code before running or publishing it.</p>
-          <pre class="project-copy-text" id="result">{{ result }}</pre>
-          <div class="export-actions">
-            <button class="button project-copy" type="button">Copy result <span role="status" class="feed-copy-status"></span></button>
-            <button class="button" type="button" id="download-result" hidden>Download result (.txt)</button>
-          </div>
-        </section>
-      {% endif %}
+      <section class="panel">
+        <h2>AI project builder</h2>
+        {% if not available %}
+          <p>Generation is unavailable here. Use Send to AI below to take your prompts to another tool.</p>
+        {% elif remaining == 0 %}
+          <p>You’ve used today’s AI tries. You can still download or copy the combined prompt.</p>
+        {% else %}
+          <p>Turn all {{ count }} saved {{ 'steps' if count != 1 else 'step' }} into one text or code result. Leave optional answers blank to let AI decide.</p>
+          <form method="post" id="generate-project">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="digest" value="{{ digest }}">
+            <input type="hidden" name="generation_id" value="{{ generation_id }}">
+            <label for="kind">What do you want to create?</label>
+            <select name="kind" id="kind">
+              {% for key, choice in kinds.items() %}
+                <option value="{{ key }}" data-question="{{ choice[1] }}" {% if kind == key %}selected{% endif %}>{{ choice[0] }}</option>
+              {% endfor %}
+            </select>
+            <label for="goal">What’s the goal? <small>Optional · Used as the title</small></label>
+            <input id="goal" name="goal" maxlength="80" value="{{ goal }}" placeholder="Build a booking page for my studio">
+            <label for="audience">Who will use it? <small>Optional</small></label>
+            <input id="audience" name="audience" maxlength="200" value="{{ audience }}" placeholder="First-time customers on mobile">
+            <label for="details"><span id="question">{{ kinds.get(kind, kinds.auto)[1] }}</span> <small>Optional</small></label>
+            <textarea id="details" name="details" rows="4" maxlength="1500">{{ details }}</textarea>
+            <p>OpenAI will receive your answers and the combined prompt below. Each result is saved privately in <strong>{{ folder.name }}</strong>.{% if remaining is not none %} Success uses one of your {{ remaining }} remaining daily tries.{% endif %}</p>
+            <button class="button" type="submit">Generate and save result</button>
+          </form>
+        {% endif %}
+      </section>
       <section class="panel project-step-content">
         <h2>Combined prompt</h2>
         <p>Includes every saved step in project order. Review the text for sensitive details before sharing. Downloading or copying uses no AI tries.</p>
@@ -39,24 +57,6 @@
           <button class="button send-ai-button" type="button" hidden>Send to AI ↗</button>
         </div>
       </section>
-      {% if not result %}
-        <section class="panel">
-          <h2>Generate one result</h2>
-          {% if not available %}
-            <p>Generation is unavailable here. Choose Send to AI to paste the combined prompt into another tool.</p>
-          {% elif remaining == 0 %}
-            <p>You’ve used today’s AI tries. You can still download or copy the combined prompt.</p>
-          {% else %}
-            <p>This sends the full combined prompt to OpenAI to create one draft. {% if remaining is not none %}A successful result uses one of your {{ remaining }} remaining daily tries.{% endif %}</p>
-            <form method="post" id="generate-project">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="digest" value="{{ digest }}">
-              <input type="hidden" name="generation_id" value="{{ generation_id }}">
-              <button class="button" type="submit">Generate result ✦</button>
-            </form>
-          {% endif %}
-        </section>
-      {% endif %}
     </main>
     {% include '_send_ai.html' %}
     {% include '_beta.html' %}

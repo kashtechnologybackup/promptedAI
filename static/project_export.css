@@ -10,3 +10,12 @@ body.export-page { grid-template-columns: minmax(0, 1fr); }
 .export-page .button[hidden] { display: none; }
 .export-page .project-copy, .export-page .send-ai-button { background: #91e5de12; color: var(--cyan); border: 1px solid #91e5de44; }
 @media (max-width: 520px) { .export-page .button { width: 100%; } }
+#generate-project { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+#generate-project label { font-weight: 650; margin-top: 12px; }
+#generate-project small { color: #bebacb; font-weight: 400; }
+#generate-project :is(input, select, textarea) {
+  width: 100%; min-width: 0; padding: 13px; border: 1px solid #484858;
+  border-radius: 10px; background: #10111a; color: white; font: inherit; font-size: 16px;
+}
+#generate-project textarea { resize: vertical; }
+.export-page summary { cursor: pointer; color: #ffb7b7; }

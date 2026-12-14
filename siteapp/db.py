@@ -562,6 +562,18 @@ def init_db():
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         )"""
     )
+    database.execute(
+        """CREATE TABLE IF NOT EXISTS project_results (
+            id TEXT PRIMARY KEY,
+            folder_id INTEGER NOT NULL REFERENCES prompt_folders(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            result_text TEXT NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )"""
+    )
+    database.execute(
+        "CREATE INDEX IF NOT EXISTS idx_results_folder ON project_results (folder_id, created_at)"
+    )
     project_prompt_columns = {
         row["name"] for row in database.execute("PRAGMA table_info(project_prompts)")
     }

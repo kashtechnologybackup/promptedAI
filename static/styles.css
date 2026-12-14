@@ -748,3 +748,9 @@ body.community-shell { grid-template-columns: minmax(0, 1fr); align-items: start
 .feed-projects a span { color: #bcbace; font-size: 12px; }
 .feed-projects a, .public-directory-project { scroll-margin-top: 74px; }
 .feed-projects a:target, .public-directory-project:target { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+.final-results { margin: 16px 0; padding: 16px; background: #91e5de09; border: 1px solid #91e5de40; border-radius: 14px; }
+.final-results h3 { margin: 0 0 8px; font-size: 16px; }
+.final-results a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; padding: 12px 0; color: var(--cyan); overflow-wrap: anywhere; }
+.final-results a + a { border-top: 1px solid #ffffff18; }
+.final-results span { color: #c1bfd0; font-size: 13px; }

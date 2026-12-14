@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ saved.title }} | PromptedAI</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='project_export.css') }}">
+    <script defer src="{{ url_for('static', filename='feed.js') }}"></script>
+  </head>
+  <body class="export-page">
+    <main class="page">
+      <a class="back-link" href="{{ url_for('saved_prompts', folder=saved.folder_id) }}">← Back to {{ saved.name }}</a>
+      <p class="eyebrow">Final result · Saved privately in {{ saved.name }}</p>
+      <h1>{{ saved.title }}</h1>
+      <section class="panel project-step-content">
+        <div class="export-actions">
+          <button class="button project-copy" type="button">Copy result <span role="status" class="feed-copy-status"></span></button>
+          <a class="button" href="{{ url_for('project_result', result_id=saved.id, download='txt') }}">Download result (.txt)</a>
+        </div>
+        <p>Review the AI output and test any code before running or publishing it.</p>
+        <pre class="project-copy-text" id="result">{{ saved.result_text }}</pre>
+        <details>
+          <summary>Delete result</summary>
+          <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p>This permanently deletes this result. Your prompts stay in the folder.</p>
+            <button class="button" name="action" value="delete">Confirm deletion</button>
+          </form>
+        </details>
+      </section>
+    </main>
+    {% include '_beta.html' %}
+  </body>
+</html>
