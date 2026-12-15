@@ -7,7 +7,7 @@
   <title>Prompt Generator | PromptedAI</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='generator.css', v=4) }}">
-  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='prompt_cards.js', v=12) }}" defer></script>
+  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='prompt_cards.js', v=13) }}" defer></script>
   {% if cards %}
     <link rel="stylesheet" href="{{ url_for('static', filename='send_ai.css') }}">
     <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js', v=2) }}" defer></script>
@@ -24,19 +24,20 @@
         <p class="kicker">✦ &nbsp; PROMPTED AI</p>
         <h1>Prompt Generator</h1>
         <p>Describe what you want to build, who it’s for and any tools you want to use. Get one complete prompt to paste into ChatGPT, plus five editable steps with answers.</p>
+      {% include '_ai_budget.html' %}
         {% if remaining is not none %}
           <div class="try-meter" role="status">
             <div class="row"><strong>{{ remaining }} of {{ daily_limit }} AI-generated prompted tries left today</strong><span>Basic</span></div>
             <div class="try-bars" aria-hidden="true">
               {% for i in range(daily_limit) %}<i{% if i < remaining %} class="available"{% endif %}></i>{% endfor %}
             </div>
-            <small>One try creates the full prompt and five cards. Resets at <time datetime="{{ reset_at }}">midnight UTC</time>.</small>
+            <small>One try creates the full prompt and five cards. Resets at <time datetime="{{ reset_at }}">midnight Eastern time</time>.</small>
           </div>
         {% endif %}
         {% if remaining == 0 %}
           <section class="upgrade" {% if not cards %}id="results"{% endif %}>
             <h2>You’ve used today’s free tries</h2>
-            <p>Upgrade for unlimited AI generations or come back after the reset. Your saved projects stay available.</p>
+            <p>Premium removes the daily try limit. The weekly AI allowance applies to both plans. Your saved projects stay available.</p>
             <a class="button" href="{{ url_for('subscription') }}">Explore Premium · {{ premium_price }}/month →</a>
           </section>
         {% else %}

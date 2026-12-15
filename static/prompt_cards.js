@@ -5,7 +5,8 @@
   const reset = document.querySelector('.try-meter time');
   if (reset) {
     const date = new Date(reset.dateTime);
-    reset.textContent = date.toLocaleTimeString(undefined, {
+    reset.textContent = date.toLocaleTimeString('en-US', {
+      timeZone: 'America/New_York',
       hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
     });
     if (!generate) {

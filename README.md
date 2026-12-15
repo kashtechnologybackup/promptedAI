@@ -90,7 +90,9 @@ The migration copies the existing app tables and preserves numeric IDs. It stops
 
 ## Prompt Generator and planner
 
-Basic accounts get three successful AI generations per day, resetting at midnight UTC. Each generation produces five cards. Template fallbacks do not count. Active and trialing Premium members have unlimited generations.
+Basic accounts get three successful AI generations per day, resetting at midnight Eastern time. Each generation produces five cards. Template fallbacks do not count. Premium removes the daily try limit. Each account has a shared $1 weekly limit across the Prompt Generator and AI Project Builder. The budget resets Monday at midnight Eastern time. Usage belongs to the week the request started. External tools and on-device generation are excluded.
+
+Usage starts when the token ledger is deployed. The app stores token counts and integer billionths of a US dollar, using the standard GPT-5.4 mini text rates in siteapp/ai_usage.py. Review the rates against OpenAI pricing before changing the model or service tier. Models with unknown rates are blocked. Requests reserve a conservative input estimate plus maximum output before sending. An unconfirmed response leaves a hold (NULL input_tokens). Reconcile holds against provider records before releasing them. The meter converts the weekly allowance to 1,000,000 weighted PromptedAI tokens. One displayed token represents 1,000 billionths of a dollar of estimated API cost. These units are separate from provider token counts.
 
 On Render, run `gunicorn app:app` from the repository root. The included `gunicorn.conf.py` allows 90 seconds for workers so the 65-second OpenAI timeout can return a message and release a reserved try. Check Render logs for `OpenAI generation failed` if requests fail.
 

@@ -1,0 +1,23 @@
+{% set usage = ai_budget() %}
+<section class="ai-budget" aria-label="Weekly AI tokens">
+  <div>
+    <strong>Weekly AI tokens</strong>
+    <strong class="ai-status{% if usage.status != 'Available' %} limited{% endif %}">{{ usage.status }}</strong>
+  </div>
+  <div class="token-balance">{{ '{:,}'.format(usage.available) }} of {{ '{:,}'.format(usage.total) }} tokens available</div>
+  <progress aria-label="Weekly tokens available" max="{{ usage.total }}" value="{{ usage.available }}"></progress>
+  <small>PromptedAI tokens are weighted by usage. Generating answers uses more tokens than reading prompts.</small>
+  <small>Renews <time datetime="{{ usage.reset.isoformat() }}">{{ usage.reset.strftime('%a, %b %d at %I:%M %p %Z') }}</time></small>
+  {% if usage.pending %}<small>Some tokens are reserved for pending or unconfirmed requests.</small>{% endif %}
+  {% if usage.status == 'Paused' %}
+    {% if usage.available %}<small>Too few tokens remain to start a generation.</small>{% endif %}
+    <small>You can still edit, combine and export saved work without using AI.</small>
+  {% elif usage.status == 'Running low' %}
+    <small>Larger requests may need to wait until your allowance renews.</small>
+  {% endif %}
+  {% if usage.project %}
+    <a href="{{ url_for('assemble_project', folder_id=usage.project.id) }}">Continue {{ usage.project.name }} →</a>
+  {% elif usage.status == 'Paused' %}
+    <a href="{{ url_for('feed') }}">Explore community prompts →</a>
+  {% endif %}
+</section>

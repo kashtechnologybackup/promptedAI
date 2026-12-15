@@ -758,3 +758,16 @@ body.community-shell { grid-template-columns: minmax(0, 1fr); align-items: start
 .worked-steps li { margin-bottom: 14px; overflow-wrap: anywhere; }
 .worked-steps li strong { color: var(--text); }
 .worked-steps li div { margin-top: 5px; white-space: pre-wrap; line-height: 1.55; }
+
+.ai-budget { margin: 16px 0; padding: 14px; border: 1px solid #91e5de40; background: #91e5de09; border-radius: 14px; font-size: 14px; }
+.ai-budget > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.ai-budget strong:last-child { color: var(--cyan); }
+.ai-budget small, .studio .ai-budget small { display: block; margin: 5px 0 0; line-height: 1.5; font-size: 13px; color: #c1bfd0; }
+
+.ai-budget { overflow-wrap: anywhere; }
+.ai-budget .ai-status::before { content: "●"; margin-right: 6px; font-size: 11px; }
+.ai-budget .ai-status.limited { color: #f4ce88; }
+.ai-budget a { display: inline-block; margin-top: 9px; color: var(--cyan); font-weight: 600; }
+
+.ai-budget .token-balance { margin-top: 10px; font-variant-numeric: tabular-nums; }
+.ai-budget progress { display: block; width: 100%; height: 10px; margin: 8px 0; accent-color: var(--cyan); }

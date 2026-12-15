@@ -8,7 +8,7 @@ from hashlib import sha256
 from flask import Response, abort, g, redirect, render_template, request, url_for
 
 from .ai import generate_local_prompt, generate_text, local_ai_supported
-from .ai_usage import BASIC_DAILY_TRIES, daily_window, finish_try, remaining_tries, reserve_try
+from .ai_usage import BASIC_DAILY_TRIES, daily_window, finish_try, remaining_tries, reserve_try, token_summary
 from .db import get_db
 from .routes_tools import tool_slug
 from .tools_catalog import TOOLS
@@ -379,6 +379,10 @@ def assembly_state(db, folder_id):
 
 
 def register_generator_routes(app):
+    @app.template_global()
+    def ai_budget():
+        return token_summary(g.user["id"])
+
     @app.route("/saved-prompts/folders/<int:folder_id>/assemble", methods=["GET", "POST"])
     def assemble_project(folder_id):
         if g.user is None:

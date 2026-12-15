@@ -15,6 +15,7 @@ import siteapp
 from siteapp.ai import generate_text
 from siteapp.db import get_db
 from siteapp.routes_generator import STAGES
+from siteapp.ai_usage import daily_window
 
 
 ANSWER = json.dumps({"complete_prompt": "Build a responsive portfolio with complete files.", "cards": [
@@ -356,3 +357,115 @@ class GeneratorLimits(unittest.TestCase):
         self.assertEqual(page.count('class="worked-steps"'), 5)
         self.assertNotIn("Identify the intended user", page)
         self.assertIn("3 of 3", page)
+
+    @patch("siteapp.ai.urlopen")
+    def test_weekly_budget_counts_cached_and_incomplete_tokens(self, send):
+        self.generate.side_effect = generate_text
+        send.return_value.__enter__.return_value.read.return_value = json.dumps({
+            "status": "incomplete", "usage": {"input_tokens": 1000, "output_tokens": 200,
+                                              "input_tokens_details": {"cached_tokens": 400}}
+        }).encode()
+        page = self.submit().text
+        self.assertNotIn("1,200 tokens", page)
+        self.assertNotIn("$0.001380", page)
+        self.assertIn("998,620 of 1,000,000 tokens available", page)
+        self.assertIn("3 of 3", page)
+        with self.app.app_context():
+            db = get_db()
+            row = db.execute("SELECT * FROM ai_token_usage WHERE user_id=1").fetchone()
+            self.assertEqual(row["cost_nano"], 1380000)
+            self.assertEqual(row["cached_tokens"], 400)
+
+    @patch("siteapp.ai.urlopen")
+    def test_weekly_limit_survives_upgrade_and_resets_by_account(self, send):
+        self.generate.side_effect = generate_text
+        with self.app.app_context():
+            db = get_db()
+            db.execute("""INSERT INTO ai_token_usage(id,user_id,started_at,model,cost_nano)
+                          VALUES ('x',1,?,'gpt-5.4-mini',990000000)""", (daily_window()[0],))
+            db.commit()
+        for premium in (False, True):
+            if premium:
+                with self.app.app_context():
+                    db = get_db()
+                    db.execute("UPDATE users SET subscription_plan='premium', subscription_status='active' WHERE id=1")
+                    db.commit()
+            self.assertIn("remaining weekly AI allowance", self.submit().text)
+            send.assert_not_called()
+        send.side_effect = TimeoutError()
+        self.assertIn("reserved", self.submit(self.signed_in(2)).text)
+        with self.app.app_context():
+            db = get_db()
+            db.execute("UPDATE ai_token_usage SET started_at=started_at-604800 WHERE user_id=1")
+            db.commit()
+        self.assertIn("1,000,000 of 1,000,000 tokens available", self.client.get("/prompt-generator").text)
+        self.assertIn("reserved", self.submit().text)
+        self.assertEqual(send.call_count, 2)
+
+    def test_ai_resets_at_eastern_midnight(self):
+        from datetime import datetime, timedelta, timezone
+        from siteapp.ai_usage import weekly_window
+        for month, day, hour, zone in [(12, 14, 5, "EST"), (7, 6, 4, "EDT"),
+                                       (3, 9, 4, "EDT"), (11, 2, 5, "EST")]:
+            monday = datetime(2026, month, day, hour, tzinfo=timezone.utc)
+            before = monday - timedelta(seconds=1)
+            self.assertEqual(weekly_window(before)[1], monday)
+            self.assertEqual(weekly_window(before)[1].tzname(), zone)
+            self.assertEqual(weekly_window(monday)[0], monday.timestamp())
+            self.assertEqual(datetime.fromisoformat(daily_window(before)[1]), monday)
+            self.assertEqual(daily_window(monday)[0], monday.timestamp())
+
+    def test_concurrent_budget_reservations_are_serialized(self):
+        from siteapp.ai_usage import reserve_tokens
+        def reserve():
+            with self.app.app_context():
+                return reserve_tokens(1, "gpt-5.4-mini", 200000, 100000)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: reserve(), range(2)))
+        self.assertEqual(sum(key is not None for key, error in results), 1)
+
+    @patch("siteapp.ai.urlopen")
+    def test_generator_and_builder_share_weekly_budget(self, send):
+        import re
+        self.generate.side_effect = generate_text
+        with self.app.app_context():
+            db = get_db()
+            db.execute("INSERT INTO prompt_folders(user_id,name) VALUES (1,'Demo')")
+            db.execute("INSERT INTO project_prompts(folder_id,title,prompt_text) VALUES (1,'Plan','Make a plan')")
+            db.commit()
+        send.return_value.__enter__.return_value.read.return_value = json.dumps({
+            "usage": {"input_tokens": 1000, "output_tokens": 1000},
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": ANSWER}]}]
+        }).encode()
+        self.assertNotIn("2,000 tokens", self.submit().text)
+        url = "/saved-prompts/folders/1/export"
+        page = self.client.get(url).text
+        self.assertNotIn("2,000 tokens", page)
+        fields = dict(re.findall(r'name="(digest|generation_id|csrf_token)" value="([^"]+)"', page))
+        with self.app.app_context():
+            db = get_db()
+            db.execute("UPDATE users SET subscription_plan='premium', subscription_status='active' WHERE id=1")
+            db.execute("""INSERT INTO ai_token_usage(id,user_id,started_at,model,cost_nano)
+                          VALUES ('prior',1,?,'gpt-5.4-mini',994750000)""", (daily_window()[0],))
+            db.commit()
+        self.assertIn("remaining weekly AI allowance", self.client.post(url, data=fields).text)
+        self.assertEqual(send.call_count, 1)
+        self.assertIn("0 of 1,000,000 tokens available", self.client.get("/subscription").text)
+        self.assertIn("Paused", self.client.get("/subscription").text)
+
+    def test_weekly_balance_hides_costs_and_links_to_owned_work(self):
+        with self.app.app_context():
+            db = get_db()
+            db.execute("INSERT INTO prompt_folders(user_id,name) VALUES (1,'Summer trip')")
+            db.execute("INSERT INTO project_prompts(folder_id,title,prompt_text) VALUES (1,'Train','Book tickets')")
+            db.execute("""INSERT INTO ai_token_usage(id,user_id,started_at,model,input_tokens,output_tokens,cost_nano)
+                          VALUES ('test',1,?,'gpt-5.4-mini',45678,12345,900000000)""", (daily_window()[0],))
+            db.commit()
+        for path in ("/prompt-generator", "/subscription", "/saved-prompts/folders/1/export"):
+            page = self.client.get(path).text
+            self.assertIn("Running low", page)
+            self.assertIn("100,000 of 1,000,000 tokens available", page)
+            self.assertIn("Continue Summer trip", page)
+            for private in ("$1 weekly", "45,678", "12345", "$0.90", "input tokens"):
+                self.assertNotIn(private, page)
+        self.assertNotIn("Summer trip", self.signed_in(2).get("/prompt-generator").text)

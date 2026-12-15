@@ -17,6 +17,7 @@
       <a class="back-link" href="{{ url_for('saved_prompts', folder=folder.id) }}">← Back to project</a>
       <p class="eyebrow">Export project · {{ count }} {{ 'prompt' if count == 1 else 'prompts' }}</p>
       <h1>{{ folder.name }}</h1>
+      {% include '_ai_budget.html' %}
       {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
       <section class="panel">
         <h2>AI project builder</h2>

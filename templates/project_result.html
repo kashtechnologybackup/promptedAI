@@ -14,6 +14,7 @@
       <a class="back-link" href="{{ url_for('saved_prompts', folder=saved.folder_id) }}">← Back to {{ saved.name }}</a>
       <p class="eyebrow">Final result · Saved privately in {{ saved.name }}</p>
       <h1>{{ saved.title }}</h1>
+      {% include '_ai_budget.html' %}
       <section class="panel project-step-content">
         <div class="export-actions">
           <button class="button project-copy" type="button">Copy result <span role="status" class="feed-copy-status"></span></button>

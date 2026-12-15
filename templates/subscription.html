@@ -10,11 +10,12 @@
   <body>
     <main class="page auth-page"><section class="panel auth-card">
       <p class="eyebrow">Account billing</p><h1 class="admin-title">Subscription</h1>
+      {% include '_ai_budget.html' %}
       {% if session.get('is_admin') %}
         <section class="plan-card">
           <h2>Premium · Admin access</h2>
           <p class="admin-copy">Premium is included with your admin login. No subscription or payment is required.</p>
-          <p class="admin-copy">Generate prompts without a daily limit and create up to 10 projects with 20 prompts each. Feed posts, comments and tool suggestions are unlimited.</p>
+          <p class="admin-copy">Generate prompts within the weekly AI allowance and create up to 10 projects with 20 prompts each. Feed posts, comments and tool suggestions are unlimited.</p>
           <a class="back-link" href="{{ url_for('admin_dashboard') }}">Admin dashboard →</a>
         </section>
       {% else %}
@@ -35,7 +36,7 @@
               <span>{% if current_user().stripe_cancel_at_period_end %}Access ends{% elif current_user().subscription_status == 'trialing' %}Trial ends{% else %}Renews{% endif %} {{ end_date }}</span>
             </div>
           {% endif %}
-          <p class="admin-copy">Premium is active. You have unlimited AI prompt generations and Feed posts, up to 10 project folders with 20 prompts each, unlimited comments, and unlimited AI tool suggestions.</p>
+          <p class="admin-copy">Premium is active. You have AI generation beyond three daily tries within the weekly AI allowance, unlimited Feed posts, up to 10 project folders with 20 prompts each, unlimited comments, and unlimited AI tool suggestions.</p>
           {% if current_user().stripe_cancel_at_period_end %}
             <p class="admin-copy">Your membership will not renew. Premium access continues until the end of your current billing period.</p>
           {% endif %}
@@ -47,7 +48,7 @@
         <p>View invoices and manage your payment method securely with Stripe.</p>
         {% else %}
         <h2>Premium · {{ premium_price }} USD/month</h2>
-        <p>Premium includes unlimited AI prompt generations and Feed posts, up to 10 project folders with 20 prompts each, unlimited comments, and unlimited AI tool suggestions. Payments are securely handled by Stripe.</p>
+        <p>Premium includes AI generation beyond three daily tries within the weekly AI allowance, unlimited Feed posts, up to 10 project folders with 20 prompts each, unlimited comments, and unlimited AI tool suggestions. Payments are securely handled by Stripe.</p>
         {% endif %}
         {% if has_stripe_customer %}
           <div class="billing-actions">

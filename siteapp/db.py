@@ -280,6 +280,21 @@ def init_db():
             PRIMARY KEY (user_id, request_id)
         )"""
     )
+    database.execute(
+        """CREATE TABLE IF NOT EXISTS ai_token_usage (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            started_at REAL NOT NULL,
+            model TEXT NOT NULL,
+            input_tokens INTEGER,
+            cached_tokens INTEGER,
+            output_tokens INTEGER,
+            cost_nano INTEGER NOT NULL CHECK (cost_nano >= 0)
+        )"""
+    )
+    database.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ai_token_usage_user ON ai_token_usage(user_id, started_at)"
+    )
     attempt_tables = (
         "user_login_attempts", "registration_attempts", "magic_link_attempts",
     )

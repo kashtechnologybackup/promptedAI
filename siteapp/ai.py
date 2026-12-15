@@ -11,6 +11,8 @@ from urllib.request import Request, urlopen
 import certifi
 from flask import g
 
+from .ai_usage import release_tokens, reserve_tokens, settle_tokens
+
 
 def _failed(app, reason, message):
     # Never log provider error bodies. They can contain credentials or user input.
@@ -69,15 +71,22 @@ def generate_text(app, instructions, user_input, max_tokens, *, output_format=No
     payload = {
         "model": app.config["OPENAI_MODEL"],
         "store": False,
+        "service_tier": "default",
         "instructions": instructions,
         "input": user_input,
         "max_output_tokens": max_tokens,
     }
     if output_format:
         payload["text"] = {"format": output_format}
+    body = json.dumps(payload).encode("utf-8")
+    # Text-only requests: reserve one token per serialized byte, plus framing/schema overhead.
+    key, reason = reserve_tokens(g.user["id"], payload["model"], len(body) + 4096, max_tokens)
+    if reason:
+        g.ai_failure = reason
+        return None
     outbound = Request(
         "https://api.openai.com/v1/responses",
-        data=json.dumps(payload).encode("utf-8"),
+        data=body,
         headers={
             "Authorization": "Bearer " + api_key,
             "Content-Type": "application/json",
@@ -87,6 +96,8 @@ def generate_text(app, instructions, user_input, max_tokens, *, output_format=No
     try:
         with urlopen(outbound, timeout=65, context=ssl.create_default_context(cafile=certifi.where())) as response:
             result = json.loads(response.read(1_000_000).decode("utf-8"))
+        # Even incomplete or unusable output can have billable tokens.
+        settle_tokens(key, payload["model"], result.get("usage"))
         if result.get("status") == "incomplete":
             return _failed(app, "incomplete", "The AI response was cut short. Try a smaller task.")
         if not isinstance(result.get("output"), list):
@@ -103,6 +114,8 @@ def generate_text(app, instructions, user_input, max_tokens, *, output_format=No
             app.logger.warning("OpenAI returned no prompt text (status: %s)", result.get("status"))
         return answer
     except HTTPError as error:
+        if error.code in (400, 401, 403, 404, 413, 422, 429):
+            release_tokens(key)
         return _provider_failure(app, error)
     except (TimeoutError, URLError) as error:
         if isinstance(getattr(error, "reason", error), TimeoutError):

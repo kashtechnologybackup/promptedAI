@@ -92,7 +92,7 @@
         <article class="benefit benefit-premium">
           <p class="eyebrow"><span aria-hidden="true">✧</span> {{ 'Your Premium benefits' if member else 'Why Premium' }}</p>
           <h2>{{ 'Make the most of Premium' if member else 'Go beyond three tries a day' }}</h2>
-          <p>Generate prompts and post to the Feed without daily limits. Keep up to 10 projects with 20 prompts each, so every client or idea has its own space.</p>
+          <p>Go beyond three daily AI tries within your weekly allowance and post to the Feed without daily limits. Keep up to 10 projects with 20 prompts each, so every client or idea has its own space.</p>
           {% if member %}
             <a class="button" href="{{ url_for('saved_prompts') }}">Open saved projects <span aria-hidden="true">→</span></a>
           {% else %}
