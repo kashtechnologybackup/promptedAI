@@ -16,7 +16,7 @@
     button.hidden = false;
     button.addEventListener("click", async () => {
       const card = button.closest(".project-step-content, .feed-post, .variant");
-      const text = card.querySelector(".editor")?.value ??
+      const text = card.querySelector(".handoff")?.value ?? card.querySelector(".editor")?.value ??
         card.querySelector(".project-copy-text, .feed-prompt-text")?.textContent;
       if (button.dataset.tool && [...tools.options].some(o => o.value === button.dataset.tool)) {
         tools.value = button.dataset.tool;

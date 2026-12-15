@@ -10,6 +10,7 @@ from werkzeug.security import generate_password_hash
 
 import siteapp
 from siteapp.db import get_db
+from siteapp.routes_generator import STAGES
 
 
 class AdminWorkspace(unittest.TestCase):
@@ -85,12 +86,14 @@ class AdminWorkspace(unittest.TestCase):
             self.assertEqual(self.post("/subscription/" + endpoint).location, "/subscription")
         self.assertIn(b"admin password", self.client.get("/settings").data)
         self.post("/settings", action="email", email="test@example.org", current_password="admin-test")
-        result = json.dumps({"cards": [
-            dict(title=str(i), prompt=f"Prompt {i}", steps=["One", "Two", "Three"]) for i in range(5)
+        result = json.dumps({"complete_prompt": "Build a responsive portfolio with complete files.", "cards": [
+            dict(stage=STAGES[i], suggestion=f"Suggestion {i}", answer=f"Answer {i}", title=str(i), prompt=f"Prompt {i}", steps=[dict(action=f"Task {i}-{j}", example=f"Sample {j}") for j in range(3)]) for i in range(5)
         ]})
         with patch("siteapp.routes_generator.generate_text", return_value=result) as generate:
             for _ in range(4):
-                self.assertEqual(self.post("/prompt-generator", idea="Test").status_code, 200)
+                page = self.post("/prompt-generator", idea="Test")
+                self.assertEqual(page.status_code, 200)
+                self.assertEqual(page.data.count(b'class="variant"'), 5)
             self.assertEqual(generate.call_count, 4)
         for i in range(11):
             self.post("/saved-prompts/folders", name=f"Folder {i}")

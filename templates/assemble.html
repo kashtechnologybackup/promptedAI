@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assemble {{ folder.name }} | PromptedAI</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+  {% for file in ['styles.css','send_ai.css','project_export.css'] %}
+    <link rel="stylesheet" href="{{ url_for('static', filename=file) }}">
+  {% endfor %}
+  {% for file in ['send_ai.js','assemble.js'] %}
+    <script defer src="{{ url_for('static', filename=file, v=2) }}"></script>
+  {% endfor %}
+</head>
+<body class="export-page">
+<main class="page">
+  <a class="back-link" href="{{ url_for('saved_prompts', folder=folder.id) }}">← Back to project</a>
+  <p class="eyebrow">Assemble project · Private draft</p>
+  <h1>{{ folder.name }}</h1>
+  <p>Edit your working prompts and combine them into one private draft. Your original prompts and public posts stay unchanged.</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% elif request.args.get('saved') %}<p role="status">Draft saved.</p>{% endif %}
+  {% if steps %}
+  <form method="post" id="assembly">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="digest" value="{{ digest }}">
+    <div class="export-actions">
+      <button class="button" name="action" value="save">Save draft</button>
+      <a class="button" href="#combine">Jump to combined project ↓</a>
+    </div>
+    {% for step in steps %}
+      <section id="step-{{ step.key }}" class="panel project-step-content assembly-step">
+        <p class="kicker">Step {{ loop.index }} of {{ steps|length }}</p>
+        <h2>{{ step.title }}</h2>
+        <label for="prompt_{{ step.key }}">Working prompt</label>
+        <textarea class="editor" id="prompt_{{ step.key }}" name="prompt_{{ step.key }}" rows="5" maxlength="1500" required>{{ step.prompt }}</textarea>
+        <button class="button send-ai-button" type="button" hidden>Send prompt to AI ↗</button>
+        {% if step.result.strip() %}
+          <details>
+            <summary>View saved answer</summary>
+            <pre class="saved-answer">{{ step.result }}</pre>
+          </details>
+        {% endif %}
+      </section>
+    {% endfor %}
+    <section class="panel project-step-content" id="combine">
+      <h2>Combined project</h2>
+      <p>Combine steps uses each saved answer when available and the working prompt otherwise. Edit the combined text before saving a private version. Code stays as text.</p>
+      <button class="button" type="button" id="merge">Combine steps ↓</button>
+      <label for="assembled">Final text or code</label>
+      <textarea class="editor" id="assembled" name="assembled" rows="12" maxlength="100000">{{ assembled }}</textarea>
+      <p role="status" id="assembly-status"></p>
+      <div class="export-actions">
+        <button class="button" name="action" value="save">Save draft</button>
+        <button class="button" name="action" value="finish">Save final version</button>
+        <button class="button send-ai-button" type="button" hidden>Send combined text to AI ↗</button>
+      </div>
+    </section>
+  </form>
+  {% else %}<p>Add a prompt to start assembling this project.</p>{% endif %}
+</main>
+{% include '_send_ai.html' %}
+{% include '_beta.html' %}
+</body>
+</html>

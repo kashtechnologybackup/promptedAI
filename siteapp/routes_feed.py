@@ -64,18 +64,19 @@ def project_folders(database, user_id):
     ).fetchall()
 
 
-def ordered_project_items(database, folder_id=None):
+def ordered_project_items(database, folder_id=None, *, drafts=False):
     """Return the signed-in owner's written and saved prompts in display order."""
-    query = """SELECT items.*, f.category AS project_category
+    draft_fields = ", s.working_prompt, s.step_result" if drafts else ""
+    query = f"""SELECT items.*, f.category AS project_category
                FROM (
                    SELECT s.folder_id, 'feed' AS item_kind, p.id AS item_id, s.sort_order,
-                          p.title, p.prompt_text, p.tool_slug, p.category, u.username AS author
+                          p.title, p.prompt_text, p.tool_slug, p.category, u.username AS author{draft_fields}
                    FROM saved_community_prompts s
                    JOIN community_prompts p ON p.id = s.prompt_id
                    JOIN users u ON u.id = p.user_id
                    UNION ALL
-                   SELECT folder_id, 'owner', id, sort_order, title, prompt_text, tool_slug, NULL, NULL
-                   FROM project_prompts
+                   SELECT folder_id, 'owner', id, sort_order, title, prompt_text, tool_slug, NULL, NULL{draft_fields}
+                   FROM project_prompts s
                ) items JOIN prompt_folders f ON f.id = items.folder_id
                WHERE f.user_id = ?"""
     params = [g.user["id"]]
@@ -463,6 +464,9 @@ def register_feed_routes(app):
                 return project_error("That project could not be found.")
         title = request.form.get("title", "").strip()
         prompt_text = request.form.get("prompt_text", "").strip()
+        step_result = request.form.get("step_result", "").replace("\r\n", "\n")
+        if len(step_result) > 20000 or "\x00" in step_result:
+            return project_error("Keep the answer under 20,001 characters of text.", folder_id)
         selected_tool = request.form.get("tool_slug", "").strip()
         prompt_id = request.form.get("project_prompt_id", "").strip()
         feed_id = request.form.get("saved_feed_id", "").strip()
@@ -484,16 +488,17 @@ def register_feed_routes(app):
                 """DELETE FROM saved_community_prompts
                    WHERE folder_id = ? AND prompt_id = ?
                      AND EXISTS (SELECT 1 FROM prompt_folders WHERE id = ? AND user_id = ?)
-                   RETURNING sort_order""",
+                   RETURNING sort_order, working_prompt, step_result""",
                 (folder_id, int(feed_id), folder_id, g.user["id"]),
             ).fetchone()
             if saved is None:
                 database.rollback()
                 return project_error("That prompt is no longer saved in this project.", folder_id)
             database.execute(
-                """INSERT INTO project_prompts (folder_id, title, prompt_text, tool_slug, sort_order)
-                   VALUES (?, ?, ?, ?, ?)""",
-                (folder_id, title, prompt_text, selected_tool or None, saved["sort_order"]),
+                """INSERT INTO project_prompts (folder_id, title, prompt_text, tool_slug, sort_order, working_prompt, step_result)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (folder_id, title, prompt_text, selected_tool or None, saved["sort_order"],
+                 saved["working_prompt"], saved["step_result"]),
             )
             database.commit()
             flash("Your edited copy was saved. The original Feed post is unchanged.", "success")
@@ -537,8 +542,8 @@ def register_feed_routes(app):
                 return project_error(message, folder_id)
             sort_order = next_project_prompt_order(database, folder_id)
             created_id = database.execute(
-                "INSERT INTO project_prompts (folder_id, title, prompt_text, tool_slug, sort_order) VALUES (?, ?, ?, ?, ?) RETURNING id",
-                (folder_id, title, prompt_text, selected_tool or None, sort_order),
+                "INSERT INTO project_prompts (folder_id, title, prompt_text, tool_slug, sort_order, step_result) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+                (folder_id, title, prompt_text, selected_tool or None, sort_order, step_result or None),
             ).fetchone()[0]
             database.commit()
             if request.accept_mimetypes.best == "application/json":
@@ -549,6 +554,7 @@ def register_feed_routes(app):
                     ).fetchone()[0] < project_folder_limit(g.user),
                     "delete_url": url_for("delete_project_prompt", folder_id=folder_id, prompt_id=created_id),
                     "folder_url": url_for("saved_prompts", folder=folder_id),
+                    "assemble_url": url_for("assemble_project", folder_id=folder_id),
                     "full": project_prompt_count(database, folder_id) >= limit,
                 }
             flash("Your prompt was added to the project.", "success")

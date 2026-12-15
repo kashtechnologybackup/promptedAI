@@ -95,6 +95,7 @@
                 </div>
                 {% if not selected_folder %}<a href="{{ url_for('saved_prompts', folder=folder.id) }}">Open project →</a>{% endif %}
                 {% if project_items %}
+                  <a class="library-add" href="{{ url_for('assemble_project', folder_id=folder.id) }}">Assemble project</a>
                   <a class="library-add" href="{{ url_for('export_project', folder_id=folder.id) }}">Export project · AI builder</a>
                 {% endif %}
                 {% if project_items|length < project_prompt_limit %}

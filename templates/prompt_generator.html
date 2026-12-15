@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Prompt Generator | PromptedAI</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='generator.css', v=2) }}">
-  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='prompt_cards.js', v=5) }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='generator.css', v=4) }}">
+  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='prompt_cards.js', v=12) }}" defer></script>
   {% if cards %}
     <link rel="stylesheet" href="{{ url_for('static', filename='send_ai.css') }}">
-    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js') }}" defer></script>
+    <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js', v=2) }}" defer></script>
   {% endif %}
 </head>
 <body class="home-body studio">
@@ -23,14 +23,14 @@
       <section class="brief">
         <p class="kicker">✦ &nbsp; PROMPTED AI</p>
         <h1>Prompt Generator</h1>
-        <p>Describe one task. Get five ways to tackle it, each with a ready-to-use prompt and three steps.</p>
+        <p>Describe what you want to build, who it’s for and any tools you want to use. Get one complete prompt to paste into ChatGPT, plus five editable steps with answers.</p>
         {% if remaining is not none %}
           <div class="try-meter" role="status">
             <div class="row"><strong>{{ remaining }} of {{ daily_limit }} AI-generated prompted tries left today</strong><span>Basic</span></div>
             <div class="try-bars" aria-hidden="true">
               {% for i in range(daily_limit) %}<i{% if i < remaining %} class="available"{% endif %}></i>{% endfor %}
             </div>
-            <small>One try creates five cards. Resets at <time datetime="{{ reset_at }}">midnight UTC</time>.</small>
+            <small>One try creates the full prompt and five cards. Resets at <time datetime="{{ reset_at }}">midnight UTC</time>.</small>
           </div>
         {% endif %}
         {% if remaining == 0 %}
@@ -43,48 +43,86 @@
         <form method="post" id="generator" action="{{ url_for('prompt_generator') }}#results">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="generation_id" value="{{ generation_id }}">
+          <label for="category">Category</label>
+          <select id="category" name="category">
+            {% for name in categories %}
+              <option value="{{ name }}"{% if category == name %} selected{% endif %}>{{ 'Other · Match my idea' if name == 'Other' else name }}</option>
+            {% endfor %}
+          </select>
           <label for="idea">What do you want to do?</label>
-          <textarea id="idea" name="idea" required maxlength="2000" rows="5" placeholder="Write a launch email for my bakery’s new weekend brunch…">{{ idea }}</textarea>
-          <label for="details">Extra details <span>Optional</span></label>
-          <textarea id="details" name="details" rows="3" maxlength="500" placeholder="Audience, tone, AI tool, length or constraints">{{ details }}</textarea>
+          <textarea id="idea" name="idea" required maxlength="2000" rows="5" placeholder="Describe the result you want, who it’s for and any requirements…">{{ idea }}</textarea>
           {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-          <button class="button" id="generate">✦ Generate 5 prompts</button>
+          <button class="button" id="generate">✦ Generate my ChatGPT prompt</button>
           <small role="status">{% if use_openai %}Your input goes to OpenAI. Leave out sensitive details.{% elif use_local %}Processed on this Mac with Apple Intelligence.{% else %}Template mode · AI is unavailable.{% endif %}</small>
         </form>
         {% endif %}
       </section>
       {% if cards %}
-      <form id="results" action="{{ url_for('save_generated_prompt') }}" method="post">
+      <form id="results" data-idea="{{ idea }}" action="{{ url_for('save_generated_prompt') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="row"><h2>Five prompts</h2><a href="#destination" id="jump">Save selected (0) ↓</a></div>
-        {% if template_used %}<p role="status">{{ g.get("ai_failure", "AI couldn’t generate a set.") }} These five templates use your brief.{% if remaining is not none %} No try was used.{% endif %}</p>{% endif %}
+        {% if complete_prompt %}
+          <section class="project-step-content" id="complete-project">
+            <p class="kicker">Ready for ChatGPT</p>
+            <h2 id="complete-title">Your complete prompt</h2>
+            <p>{% if template_used %}This editable template covers all five steps. It contains no verified plan prices.{% else %}This prompt includes all five suggestions.{% endif %} Paste it into a new chat to request the finished work. You can edit it directly. Changes to the cards below stay separate.</p>
+            <textarea class="editor" id="complete-prompt" aria-labelledby="complete-title" rows="14">{{ complete_prompt }}</textarea>
+            <div class="actions">
+              <button class="button" id="copy-complete" type="button">Copy complete prompt</button>
+              <button type="button" class="send-ai-button" data-tool="chatgpt" hidden>Send to ChatGPT ↗</button>
+            </div>
+            <small role="status"></small>
+          </section>
+        {% endif %}
+        <div class="row"><h2>Your five project prompts</h2><a href="#destination" id="jump">Save selected (0) ↓</a></div>
+        {% if template_used %}
+          <p role="status">{{ g.get("ai_failure", "AI couldn’t complete all five answers.") }} Showing five editable prompt templates without AI answers. No try was used.{% if idea|length > 1200 %} Your idea was shortened to fit each card. Review it before saving.{% endif %}</p>
+        {% endif %}
+        {% if not template_used %}
+          <div class="project-step-content" id="full-plan">
+            <button class="button" type="button" id="copy-plan">Copy all five prompts and answers</button>
+            <button class="send-ai-button" type="button" hidden>Send full plan to AI ↗</button>
+            <textarea class="handoff" aria-label="Full plan to copy" rows="10" readonly hidden></textarea>
+            <small role="status"></small>
+          </div>
+          <p>Save a card to keep its answer as a private step result in Assemble project. Review and test generated code before running it.</p>
+        {% endif %}
         {% if remaining == 0 %}<p class="last-try">This is your last free set today. You can still edit, copy and save all five cards. <a href="{{ url_for('subscription') }}">Upgrade for more →</a></p>{% endif %}
-        <p>Pick your favorites. Copying or saving includes all three steps.</p>
+        <p>{% if not template_used %}Copy or send a card to include your original idea, the prompt, suggestion and current answer. Edit either before sharing. ChatGPT will be asked to refine the draft.{% else %}Copy a template with all three steps or edit it first.{% endif %}</p>
         {% for card in cards %}
         <article class="variant">
           <div class="row">
-            <span class="kicker">PROMPT &nbsp; 0{{ loop.index }}</span>
+            <span class="kicker">Step {{ loop.index }} · {{ stages[loop.index0] }}</span>
             <label class="pick"><input type="checkbox" aria-label="Select {{ card.title }}"> Select</label>
           </div>
           <h3>{{ card.title }}</h3>
           <div class="preview">
             <p>{{ card.prompt }}</p>
-            <ol>{% for step in card.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+            {% if card.guidance %}
+              {% with guidance=card.guidance %}{% include '_worked_steps.html' %}{% endwith %}
+            {% else %}
+              <ol>{% for step in card.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+            {% endif %}
           </div>
           <textarea class="editor" rows="9" aria-label="Edit {{ card.title }}" hidden>{{ card.text }}</textarea>
+          {% if card.answer %}
+            <label for="answer-{{ loop.index }}">AI answer</label>
+            <textarea id="answer-{{ loop.index }}" class="card-answer" rows="7" maxlength="20000" spellcheck="false">{{ card.answer }}</textarea>
+          {% endif %}
           <div class="actions">
-            <button type="button" class="edit">Edit</button>
+            <button type="button" class="edit">Edit prompt</button>
             <button type="button" class="send-ai-button" hidden>Send to AI ↗</button>
-            <button type="button" class="copy">Copy prompt</button>
+            <button type="button" class="copy">{{ 'Copy prompt + answer' if card.answer else 'Copy prompt' }}</button>
+            {% if card.answer %}<button type="button" class="copy-answer">Copy answer</button>{% endif %}
             <a hidden></a>
             <button type="button" class="remove" hidden>Delete from folder</button>
           </div>
+          {% if card.answer %}<textarea class="handoff" aria-label="Prompt and answer to copy" rows="8" readonly hidden></textarea>{% endif %}
           <small role="status"></small>
         </article>
         {% endfor %}
         <section id="destination">
-          <div class="row"><h2>Save your favorites</h2><button type="button" id="all">Select all</button></div>
-          <p>Add your selected prompts to a project so you can find and reuse them later.</p>
+          <div class="row"><h2>Save your steps</h2><button type="button" id="all">Select all</button></div>
+          <p>Selected steps are saved in build order. Open Assemble project to edit and combine your results.</p>
           <label for="folder">Project folder</label>
           <select id="folder" name="folder_id" required>
             <option value="">Choose a project</option>
@@ -100,6 +138,7 @@
           <small id="visibility" hidden>Anyone can see prompts saved to this public project.</small>
           <button class="button" id="save" disabled>Add to project</button>
           <p id="feedback" role="status"></p>
+          <a id="assemble-link" hidden>Assemble project →</a>
           <a href="{{ url_for('saved_prompts') }}">View Saved Projects →</a>
         </section>
       </form>
@@ -115,8 +154,8 @@
         <p class="kicker">TRY AN EXAMPLE</p>
         <h2>Start with a task</h2>
         <p>Choose an example to fill in the brief, then make it your own.</p>
-        {% for type, example in [('Writing', 'Write a welcome email for new members of a local running club.'), ('Design', 'Create an image of a mountain cabin at sunrise for a travel poster.'), ('Coding', 'Build a mobile-friendly pricing table with a monthly and yearly toggle.'), ('Planning', 'Plan a three-day city break in Lisbon with a focus on food and music.'), ('Learning', 'Teach me how databases work using a small online shop as an example.')] %}
-          <button type="button"><strong>{{ type }} ↖</strong><span>{{ example }}</span></button>
+        {% for type, example in [('Writing', 'Write a welcome email for new members of a local running club.'), ('Design', 'Create an image of a mountain cabin at sunrise for a travel poster.'), ('Coding', 'Build a mobile-friendly pricing table with a monthly and yearly toggle.'), ('Planning', 'Make a to-do list for a week in France with museums, local food and train travel.'), ('Learning', 'Teach me how databases work using a small online shop as an example.')] %}
+          <button type="button" data-category="{{ type if type in categories else 'Other' }}"><strong>{{ type }} ↖</strong><span>{{ example }}</span></button>
         {% endfor %}
       </section>
       {% endif %}

@@ -14,10 +14,11 @@ from flask import Flask
 import siteapp
 from siteapp.ai import generate_text
 from siteapp.db import get_db
+from siteapp.routes_generator import STAGES
 
 
-ANSWER = json.dumps({"cards": [
-    {"title": f"Title {i}", "prompt": f"Write version {i}", "steps": ["Draft", "Review", "Publish"]}
+ANSWER = json.dumps({"complete_prompt": "Build a responsive portfolio with complete files.", "cards": [
+    {"stage": STAGES[i], "suggestion": f"Suggestion {i}", "answer": f"Answer {i}", "title": f"Title {i}", "prompt": f"Write version {i}", "steps": [dict(action=f"Draft section {i}-{j}", example=f"Example {i}-{j}") for j in range(3)]}
     for i in range(5)
 ]})
 
@@ -104,6 +105,22 @@ class GeneratorLimits(unittest.TestCase):
         self.assertIn("No try was used", page)
         self.generate.assert_not_called()
 
+    def test_repeated_checklists_offer_five_templates_without_charging(self):
+        payload = json.loads(ANSWER)
+        for card in payload["cards"]:
+            card["steps"] = payload["cards"][0]["steps"]
+        self.generate.return_value = json.dumps(payload)
+        page = self.submit(idea="Build a pottery class scheduler").text
+        self.assertIn("No try was used", page)
+        self.assertIn("3 of 3", page)
+        self.assertEqual(page.count('class="pick"'), 5)
+        self.assertIn("Build a pottery class scheduler", page)
+        self.assertIn('id="destination"', page)
+        instructions = self.generate.call_args.args[1]
+        self.assertIn("in order", instructions)
+        self.assertIn("runnable tests", instructions)
+        self.assertIn("expected behavior", instructions)
+
     def test_invalid_provider_output_logs_no_prompt(self):
         self.generate.return_value = "private response"
         with self.assertLogs(self.app.logger, "WARNING") as logs:
@@ -123,8 +140,26 @@ class GeneratorLimits(unittest.TestCase):
         self.assertEqual(self.generate.call_count, 2)
         self.assertIn(b"2 of 3 AI-generated prompted tries left", self.client.get("/prompt-generator").data)
 
+    def test_category_guides_generation_and_fallback(self):
+        for category, focus in [("Coding", "file structure"), ("Writing", "polished copy"),
+                                ("Design", "typography")]:
+            page = self.submit(self.signed_in(2) if category == "Design" else self.client, category=category).text
+            self.assertIn(f'value="{category}" selected', page)
+            self.assertIn(focus, self.generate.call_args.args[1])
+        self.generate.return_value = None
+        self.assertIn("Define the outcome", self.submit(self.signed_in(2), category="Other").text)
+
+    def test_unknown_category_rejected_before_generation(self):
+        self.assertIn("Choose a listed category", self.submit(category="Unknown").text)
+        self.generate.assert_not_called()
+
+    def test_generator_uses_only_the_main_idea(self):
+        self.assertNotIn(b'name="details"', self.client.get("/prompt-generator").data)
+        self.submit(idea="Write a story", details="Old optional field")
+        self.assertEqual(self.generate.call_args.args[2], "Write a story")
+
     def test_rejects_active_markup_before_generation(self):
-        response = self.submit(details="＜ＳＣＲＩＰＴ＞")
+        response = self.submit(idea="＜ＳＣＲＩＰＴ＞")
         self.assertIn(b"Use plain text", response.data)
         self.generate.assert_not_called()
 
@@ -134,13 +169,13 @@ class GeneratorLimits(unittest.TestCase):
         self.generate.assert_not_called()
         self.assertNotIn(b'class="variant"', response.data)
 
-        response = self.submit(details="Make it a shit joke")
+        response = self.submit(idea="Make it a shit joke")
         self.assertIn(b"Profanity isn&#39;t allowed", response.data)
         self.generate.assert_not_called()
 
     def test_rejects_profanity_in_generated_output(self):
         payload = json.loads(ANSWER)
-        payload["cards"][0]["steps"][1] = "Use a shit joke"
+        payload["cards"][0]["steps"][1]["action"] = "Use a shit joke"
         self.generate.return_value = json.dumps(payload)
 
         response = self.submit()
@@ -201,3 +236,123 @@ class GeneratorLimits(unittest.TestCase):
             "output": [{"type": "message", "content": [{"type": "output_text", "text": ANSWER}]}]
         }).encode()
         self.assertIn("Write version 0", self.submit().text)
+
+    def test_coding_returns_selectable_prompt_cards_only(self):
+        page = self.submit(idea="Make a 3D game", category="Coding").text
+        self.assertEqual(page.count('class="pick"'), 5)
+        self.assertEqual(page.count('class="copy"'), 5)
+        self.assertIn('id="all"', page)
+        self.assertNotIn('id="finished-work"', page)
+        self.assertNotIn('id="revise"', page)
+        instructions = self.generate.call_args.args[1]
+        self.assertIn("complete runnable code", instructions)
+        self.assertIn("usable on its own", instructions)
+        self.assertEqual(self.generate.call_args.kwargs["output_format"]["schema"]["required"], ["complete_prompt", "cards"])
+
+    def test_provider_failure_shows_selectable_game_cards(self):
+        self.generate.return_value = None
+        page = self.submit(category="Coding", idea="Build a 3D game").text
+        self.assertEqual(page.count('class="variant"'), 5)
+        self.assertEqual(page.count('class="pick"'), 5)
+        self.assertIn("Build the 3D scene", page)
+        self.assertIn("Package the playable game", page)
+        self.assertIn("No try was used", page)
+        self.assertIn("3 of 3", page)
+
+    def test_cards_display_in_dependency_order(self):
+        payload = json.loads(ANSWER)
+        payload["cards"].reverse()
+        self.generate.return_value = json.dumps(payload)
+        page = self.submit().text
+        positions = [page.index(f"Title {i}") for i in range(5)]
+        self.assertEqual(positions, sorted(positions))
+        for i, stage in enumerate(STAGES, 1):
+            self.assertIn(f"Step {i} · {stage}", page)
+
+    def test_answers_follow_their_cards_and_save_privately(self):
+        payload = json.loads(ANSWER)
+        payload["cards"].reverse()
+        self.generate.return_value = json.dumps(payload)
+        page = self.submit().text
+        self.assertEqual(page.count('class="card-answer"'), 5)
+        for i, fragment in enumerate(page.split('<article class="variant">')[1:]):
+            self.assertIn(f'Title {i}', fragment)
+            self.assertIn(f'Answer {i}</textarea>', fragment)
+        saved = self.client.post("/prompt-generator/save", headers={"Accept": "application/json"},
+                                 data=dict(csrf_token="test", folder_id="new", folder_name="Demo",
+                                           title="Scene", prompt_text="Build the scene",
+                                           step_result="<script>startScene()</script>"))
+        self.assertIn("&lt;script&gt;startScene()", self.client.get(saved.json["assemble_url"]).text)
+        with self.app.app_context():
+            db = get_db()
+            db.execute("UPDATE prompt_folders SET is_public=1")
+            db.commit()
+        self.assertNotIn("startScene", self.signed_in(2).get("/projects").text)
+
+    def test_missing_answer_is_not_charged(self):
+        payload = json.loads(ANSWER)
+        del payload["cards"][2]["answer"]
+        self.generate.return_value = json.dumps(payload)
+        page = self.submit().text
+        self.assertIn("without AI answers", page)
+        self.assertIn("3 of 3", page)
+        self.assertNotIn('class="card-answer"', page)
+
+    def test_suggestions_in_chatgpt_prompt_and_not_answer(self):
+        page = self.submit(idea="Build a timed puzzle game").text
+        self.assertEqual(page.count('class="preview"'), 5)
+        for i, fragment in enumerate(page.split('<article class="variant">')[1:]):
+            prompt = fragment.split('class="editor"', 1)[1].split('</textarea>', 1)[0]
+            self.assertIn(f"Suggestion {i}", fragment.split('class="editor"')[0])
+            self.assertIn(f"Suggestion {i}", prompt)
+            self.assertIn(f"Draft section {i}", prompt)
+            self.assertNotIn(f"Answer {i}", prompt)
+        self.assertIn("fresh ChatGPT conversation", self.generate.call_args.args[1])
+
+    def test_repeated_suggestions_do_not_spend_a_try(self):
+        payload = json.loads(ANSWER)
+        for card in payload["cards"]:
+            card["suggestion"] = "Make it better."
+        self.generate.return_value = json.dumps(payload)
+        page = self.submit().text
+        self.assertIn("No try was used", page)
+        self.assertNotIn("Make it better.", page)
+
+    def test_website_prompt_is_one_deliverable_before_cards(self):
+        page = self.submit(idea="Build my portfolio website", category="Coding").text
+        self.assertLess(page.index('id="complete-prompt"'), page.index('class="variant"'))
+        complete = page.split('id="complete-prompt"', 1)[1].split("</textarea>", 1)[0]
+        self.assertIn("Build a responsive portfolio with complete files.", complete)
+        for i in range(5):
+            self.assertEqual(complete.count(f"Suggestion {i}"), 1)
+        self.assertIn("runnable source files", self.generate.call_args.args[1])
+        self.assertEqual(self.generate.call_count, 1)
+        self.assertIn("2 of 3", page)
+
+    def test_empty_complete_prompt_preserves_quota(self):
+        self.generate.return_value = json.dumps(dict(json.loads(ANSWER), complete_prompt=" "))
+        page = self.submit().text
+        self.assertNotIn('id="complete-prompt"', page)
+        self.assertIn("No try was used", page)
+
+    def test_inline_suggestions_are_not_added_twice(self):
+        payload = json.loads(ANSWER)
+        payload["complete_prompt"] += " Suggestion 0"
+        payload["cards"][0]["prompt"] += " Suggestion 0"
+        self.generate.return_value = json.dumps(payload)
+        page = self.submit().text
+        for marker in ('id="complete-prompt"', 'class="editor"'):
+            text = page.split(marker, 1)[1].split("</textarea>", 1)[0]
+            self.assertEqual(text.count("Suggestion 0"), 1)
+
+    def test_county_health_chart_templates(self):
+        self.generate.return_value = None
+        page = self.submit(idea="give me a prompt that gives me a chart that compare healthcare plans in allen county").text
+        self.assertIn("allen county", page)
+        self.assertIn("state and ZIP code", page)
+        self.assertIn("monthly premium, deductible", page)
+        self.assertIn("Not verified", page)
+        self.assertIn('id="complete-prompt"', page)
+        self.assertEqual(page.count('class="worked-steps"'), 5)
+        self.assertNotIn("Identify the intended user", page)
+        self.assertIn("3 of 3", page)

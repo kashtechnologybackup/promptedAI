@@ -19,3 +19,8 @@ body.export-page { grid-template-columns: minmax(0, 1fr); }
 }
 #generate-project textarea { resize: vertical; }
 .export-page summary { cursor: pointer; color: #ffb7b7; }
+
+#assembly label { display: block; font-weight: 600; margin: 20px 0 8px; }
+#assembly textarea { display: block; width: 100%; min-width: 0; box-sizing: border-box; padding: 14px; margin-bottom: 14px; background: #10111a; color: inherit; border: 1px solid #484858; border-radius: 10px; resize: vertical; font: 16px/1.5 system-ui; }
+#assembly .kicker { color: var(--cyan); margin: 0 0 6px; }
+#assembly .button { white-space: normal; }

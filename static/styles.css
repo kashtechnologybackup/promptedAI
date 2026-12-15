@@ -754,3 +754,7 @@ body.community-shell { grid-template-columns: minmax(0, 1fr); align-items: start
 .final-results a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; padding: 12px 0; color: var(--cyan); overflow-wrap: anywhere; }
 .final-results a + a { border-top: 1px solid #ffffff18; }
 .final-results span { color: #c1bfd0; font-size: 13px; }
+
+.worked-steps li { margin-bottom: 14px; overflow-wrap: anywhere; }
+.worked-steps li strong { color: var(--text); }
+.worked-steps li div { margin-top: 5px; white-space: pre-wrap; line-height: 1.55; }

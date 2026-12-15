@@ -23,7 +23,7 @@
   const initial = generate?.textContent;
   generator?.addEventListener('submit', () => {
     generate.disabled = true;
-    generate.textContent = 'Creating five prompts…';
+    generate.textContent = 'Creating your prompt and answers…';
   });
   window.addEventListener('pageshow', () => {
     if (!generate) return;
@@ -32,6 +32,7 @@
   });
   document.querySelectorAll('.examples button').forEach(button => {
     button.onclick = () => {
+      byId('category').value = button.dataset.category;
       byId('idea').value = button.querySelector('span').textContent;
       byId('idea').focus();
     };
@@ -46,7 +47,7 @@
   const all = byId('all');
   const cards = Array.from(form.querySelectorAll('.variant'), node => ({
     node, title: node.querySelector('h3').textContent,
-    check: node.querySelector('input'), editor: node.querySelector('textarea'),
+    check: node.querySelector('input'), editor: node.querySelector('.editor'), answer: node.querySelector('.card-answer'),
     edit: node.querySelector('.edit'), remove: node.querySelector('.remove'),
     link: node.querySelector('a'), message: node.querySelector('small'), saved: null
   }));
@@ -71,6 +72,7 @@
       card.check.disabled = card.edit.disabled = busy || !!card.saved;
       card.remove.disabled = busy;
       card.editor.readOnly = busy || !!card.saved;
+      if (card.answer) card.answer.readOnly = card.editor.readOnly;
     }
   }
 
@@ -104,19 +106,68 @@
     card.editor.focus();
   }
 
+  function buildPackage(container, chosen) {
+    const field = container.querySelector('.handoff');
+    const sections = chosen.map(card => [
+      card.title, card.editor.value.trim(),
+      card.answer.value.trim() && 'Proposed answer to review:\n' + card.answer.value.trim()
+    ].filter(Boolean).join('\n\n'));
+    const task = chosen.length > 1
+      ? 'Combine the stages into one finished result. Resolve conflicts and remove duplication.'
+      : 'Complete this task using the proposed answer as a starting point.';
+    field.value = [
+      'Original goal: ' + form.dataset.idea, ...sections, task,
+      'Respect my stated preferences. Improve weak points, fill gaps and flag assumptions. Check time-sensitive details against current reliable sources if available, otherwise say what needs verification. For plans, return a prioritized checklist grouped by when to act.'
+    ].join('\n\n');
+    return field;
+  }
+
+  async function copyField(field, message, reveal) {
+    try {
+      await navigator.clipboard.writeText(field.value);
+      message.textContent = 'Copied to clipboard.';
+    } catch {
+      if (reveal) reveal();
+      field.hidden = false;
+      field.focus();
+      field.select();
+      message.textContent = 'Press Ctrl+C or ⌘C to copy.';
+    }
+  }
+
+  function copyPackage(container, chosen) {
+    return copyField(buildPackage(container, chosen), container.querySelector('small'));
+  }
+
+  function prepareSend(container, chosen) {
+    // Refresh the dialog content from the latest edits before send_ai.js reads it.
+    container.querySelector('.send-ai-button').addEventListener('click', () => {
+      buildPackage(container, chosen);
+    }, true);
+  }
+
+  const complete = byId('complete-project');
+  if (complete) {
+    byId('copy-complete').onclick = () => copyField(byId('complete-prompt'), complete.querySelector('small'));
+  }
+
+  const plan = byId('full-plan');
+  if (plan) {
+    byId('copy-plan').onclick = () => copyPackage(plan, cards);
+    prepareSend(plan, cards);
+  }
+
   for (const card of cards) {
     card.edit.onclick = () => showEditor(card);
     card.check.onchange = () => { feedback.textContent = ''; refresh(); };
-    card.node.querySelector('.copy').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(card.editor.value);
-        card.message.textContent = 'Copied to clipboard.';
-      } catch {
-        showEditor(card);
-        card.editor.select();
-        card.message.textContent = 'Press Ctrl+C or ⌘C to copy.';
-      }
+    card.node.querySelector('.copy').onclick = () => {
+      if (card.answer) copyPackage(card.node, [card]);
+      else copyField(card.editor, card.message, () => showEditor(card));
     };
+    if (card.answer) {
+      card.node.querySelector('.copy-answer').onclick = () => copyField(card.answer, card.message);
+      prepareSend(card.node, [card]);
+    }
     card.remove.onclick = async () => {
       const {option, delete_url} = card.saved;
       if (!confirm('Delete “' + card.title + '” from ' + option.dataset.label + '?')) return;
@@ -171,7 +222,7 @@
       for (const card of batch) {
         feedback.textContent = 'Saving ' + (added + 1) + ' of ' + batch.length + '…';
         const data = await post(form.action, {
-          title: card.title, prompt_text: card.editor.value,
+          title: card.title, prompt_text: card.editor.value, step_result: card.answer?.value || "",
           folder_id: option.value, folder_name: name.value
         });
         if (option.value === 'new') {
@@ -185,6 +236,8 @@
           name.value = '';
         }
         card.saved = {...data, option};
+        byId('assemble-link').href = data.assemble_url;
+        byId('assemble-link').hidden = false;
         card.node.classList.add('saved');
         card.check.checked = false;
         card.check.parentElement.hidden = true;

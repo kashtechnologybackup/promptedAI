@@ -574,6 +574,16 @@ def init_db():
     database.execute(
         "CREATE INDEX IF NOT EXISTS idx_results_folder ON project_results (folder_id, created_at)"
     )
+    # Drafts are private and disappear with their parent step or folder.
+    for table, fields in (
+        ("project_prompts", ("working_prompt", "step_result")),
+        ("saved_community_prompts", ("working_prompt", "step_result")),
+        ("prompt_folders", ("assembled_text",)),
+    ):
+        existing = {row["name"] for row in database.execute(f"PRAGMA table_info({table})")}
+        for field in fields:
+            if field not in existing:
+                database.execute(f"ALTER TABLE {table} ADD COLUMN {field} TEXT")
     project_prompt_columns = {
         row["name"] for row in database.execute("PRAGMA table_info(project_prompts)")
     }

@@ -327,3 +327,42 @@ class FeedVisibility(unittest.TestCase):
             db.execute("DELETE FROM prompt_folders WHERE id = 1")
             db.commit()
             self.assertEqual(db.execute("SELECT COUNT(*) FROM project_results").fetchone()[0], 0)
+
+    def test_private_assembly_with_feed_and_owner_steps(self):
+        url = "/saved-prompts/folders/1/assemble"
+        with self.client.session_transaction() as session:
+            session.update(user_id=1, session_version=0, csrf_token="test")
+        with self.client.application.app_context():
+            db = get_db()
+            db.execute("UPDATE project_prompts SET step_result = ?", ("<script>sample()</script>",))
+            db.commit()
+        page = self.client.get(url).text
+        self.assertNotIn('name="generate"', page)
+        self.assertNotIn('class="step-result"', page)
+        self.assertIn('id="assembled"', page)
+        self.assertLess(page.index("Hidden title"), page.index("Original"))
+        data = dict(csrf_token="test", action="save", prompt_feed_1="Private feed copy",
+                    prompt_owner_1="Private project copy",
+                    assembled="First result and second",
+                    digest=re.search(r'name="digest" value="([^"]+)"', page)[1])
+        invalid = self.client.post(url, data=dict(data, prompt_owner_1=""))
+        self.assertIn("Step 2", invalid.text)
+        self.assertNotIn("Private feed copy", self.client.get(url).text)
+        saved = self.client.post(url, data=data, follow_redirects=True)
+        self.assertIn("Private feed copy", saved.text)
+        self.assertIn("&lt;script&gt;sample()", saved.text)
+        self.assertIn("First result and second", saved.text)
+        self.assertEqual(self.client.post(url, data=data).status_code, 409)
+        data.update(action="finish", digest=re.search(r'name="digest" value="([^"]+)"', saved.text)[1])
+        final = self.client.post(url, data=data)
+        self.assertEqual(final.status_code, 303)
+        self.assertIn("First result and second", self.client.get(final.location).text)
+        for path in ["/projects", "/feed", "/saved-prompts/folders/1/export"]:
+            page = self.client.get(path).text
+            self.assertNotIn("Private project copy", page)
+            self.assertNotIn("First result", page)
+        with self.client.session_transaction() as session:
+            session.update(user_id=2, session_version=0, csrf_token="test")
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, data=data).status_code, 404)
+        self.assertEqual(self.client.get(final.location).status_code, 404)
