@@ -87,7 +87,7 @@ class AdminWorkspace(unittest.TestCase):
         self.assertIn(b"admin password", self.client.get("/settings").data)
         self.post("/settings", action="email", email="test@example.org", current_password="admin-test")
         result = json.dumps({"complete_prompt": "Build a responsive portfolio with complete files.", "cards": [
-            dict(stage=STAGES[i], suggestion=f"Suggestion {i}", answer=f"Answer {i}", title=str(i), prompt=f"Prompt {i}", steps=[dict(action=f"Task {i}-{j}", example=f"Sample {j}") for j in range(3)]) for i in range(5)
+            dict(stage=STAGES[i], deliverable="Return the finished work.", suggestion=f"Suggestion {i}", answer=f"Answer {i}", title=str(i), prompt=f"Prompt {i}", steps=[dict(action=f"Task {i}-{j}", example=f"Sample {j}") for j in range(3)]) for i in range(5)
         ]})
         with patch("siteapp.routes_generator.generate_text", return_value=result) as generate:
             for _ in range(4):

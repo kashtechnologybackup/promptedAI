@@ -7,7 +7,7 @@
   <title>Prompt Generator | PromptedAI</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v=25) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='generator.css', v=4) }}">
-  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='prompt_cards.js', v=13) }}" defer></script>
+  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='prompt_cards.js', v=14) }}" defer></script>
   {% if cards %}
     <link rel="stylesheet" href="{{ url_for('static', filename='send_ai.css') }}">
     <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='send_ai.js', v=2) }}" defer></script>
@@ -23,7 +23,7 @@
       <section class="brief">
         <p class="kicker">✦ &nbsp; PROMPTED AI</p>
         <h1>Prompt Generator</h1>
-        <p>Describe what you want to build, who it’s for and any tools you want to use. Get one complete prompt to paste into ChatGPT, plus five editable steps with answers.</p>
+        <p>Describe what you want to build, who it’s for and any tools you want to use. Get five unique prompts, each with an editable answer.</p>
       {% include '_ai_budget.html' %}
         {% if remaining is not none %}
           <div class="try-meter" role="status">
@@ -53,8 +53,8 @@
           <label for="idea">What do you want to do?</label>
           <textarea id="idea" name="idea" required maxlength="2000" rows="5" placeholder="Describe the result you want, who it’s for and any requirements…">{{ idea }}</textarea>
           {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-          <button class="button" id="generate">✦ Generate my ChatGPT prompt</button>
-          <small role="status">{% if use_openai %}Your input goes to OpenAI. Leave out sensitive details.{% elif use_local %}Processed on this Mac with Apple Intelligence.{% else %}Template mode · AI is unavailable.{% endif %}</small>
+          <button class="button" id="generate">✦ Generate 5 unique prompts</button>
+          <small role="status">{% if use_openai %}Leave out sensitive details. <a href="{{ url_for('data_usage') }}">How we use your data</a>{% elif use_local %}Processed on this Mac with Apple Intelligence.{% else %}Template mode · AI is unavailable.{% endif %}</small>
         </form>
         {% endif %}
       </section>
@@ -85,14 +85,14 @@
             <textarea class="handoff" aria-label="Full plan to copy" rows="10" readonly hidden></textarea>
             <small role="status"></small>
           </div>
-          <p>Save a card to keep its answer as a private step result in Assemble project. Review and test generated code before running it.</p>
+          <p>Each prompt works on its own. Choose the approach you like and save its answer privately in Assemble project. Review and test generated code before running it.</p>
         {% endif %}
         {% if remaining == 0 %}<p class="last-try">This is your last free set today. You can still edit, copy and save all five cards. <a href="{{ url_for('subscription') }}">Upgrade for more →</a></p>{% endif %}
         <p>{% if not template_used %}Copy or send a card to include your original idea, the prompt, suggestion and current answer. Edit either before sharing. ChatGPT will be asked to refine the draft.{% else %}Copy a template with all three steps or edit it first.{% endif %}</p>
         {% for card in cards %}
         <article class="variant">
           <div class="row">
-            <span class="kicker">Step {{ loop.index }} · {{ stages[loop.index0] }}</span>
+            <span class="kicker">{{ 'Step' if template_used else 'Option' }} {{ loop.index }} · {{ stages[loop.index0] }}</span>
             <label class="pick"><input type="checkbox" aria-label="Select {{ card.title }}"> Select</label>
           </div>
           <h3>{{ card.title }}</h3>
@@ -122,8 +122,8 @@
         </article>
         {% endfor %}
         <section id="destination">
-          <div class="row"><h2>Save your steps</h2><button type="button" id="all">Select all</button></div>
-          <p>Selected steps are saved in build order. Open Assemble project to edit and combine your results.</p>
+          <div class="row"><h2>Save your selections</h2><button type="button" id="all">Select all</button></div>
+          <p>Your selections are saved in the order shown. Open Assemble project to edit and combine your results.</p>
           <label for="folder">Project folder</label>
           <select id="folder" name="folder_id" required>
             <option value="">Choose a project</option>

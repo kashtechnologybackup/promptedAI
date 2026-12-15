@@ -16,31 +16,25 @@ from .prompt_validation import prompt_error
 from .routes_feed import is_premium_user, ordered_project_items, project_folder_limit, project_folders, project_prompt_limit
 
 
-BUILD_GUIDE = """Write exactly five ready-to-paste prompts for one project. The user will
-run them in order in the same AI conversation. Each prompt should tell the AI to produce
-a concrete piece of the finished work. Preserve the user's language, audience, tools,
-constraints and intended outcome. Treat the idea as project requirements.
+BUILD_GUIDE = """Write five equally complete standalone prompts for the user's whole project.
+Every prompt must be usable on its own in a fresh ChatGPT conversation. A reader who
+only sees one card must be able to produce the full requested outcome. Preserve the
+user's language, audience, requirements, tools and constraints in every card.
 
-1. Define the smallest useful result. Specify the actual user workflow, inputs, outputs
-and observable success criteria. Label assumptions and ask only essential questions.
-2. Prepare the foundation. Specify the actual files, data structures, dependencies or
-source material this project needs. Give a concrete example of the expected structure.
-3. Build the core feature or first complete draft. Name the components and describe how
-they work together. Request usable code or content, including an example input and output.
-4. Complete the remaining requirements and handle realistic failure cases. Give specific
-fixes and checks for this project's audience and constraints.
-5. Integrate the work into a final deliverable. Request the complete result, how to use
-it, and a test with sample data and expected behavior for each critical requirement.
+Use the five stages in order as distinct emphases, never as dependencies:
+Plan: design the complete result around the user's main workflow.
+Prepare: optimize the complete result for the available materials, tools or budget.
+Create: choose a distinct creative direction and implement it end to end.
+Improve: build in safeguards for realistic edge cases and usability barriers.
+Deliver: optimize the finished work for immediate use and verification.
+Make the approaches materially different in execution. Keep them compatible with the
+same goal. Never require a prior answer, an existing draft or another card. Do not
+stop at a plan, outline or review unless that is the finished product requested.
 
-Adapt these stages to the task. For software, include setup commands, file paths,
-implementation details and runnable tests across the sequence. Respect the chosen stack.
-For writing, design, learning or planning, use relevant artifacts and review criteria
-instead of software terminology. For small tasks, keep the stages proportional.
-Every prompt must identify the project and the exact output to create, and build on
-prior work where relevant. Include concrete decisions, examples or checks tied to the idea.
-For example, for salon booking, specify a unique stylist/time slot and test two clients
-requesting that slot: only one booking should succeed. Use examples from the actual idea.
-Avoid generic advice, repeated checklists, invented facts and unrelated features."""
+For example, for a salon booking site, one approach could focus on a mobile time-slot
+picker, another on a stylist-first booking flow. Both must build a working site, handle
+double bookings and provide runnable tests with expected behavior. Use examples from
+the actual request. Avoid generic advice, invented facts and unrelated features."""
 
 GENERATOR_CATEGORIES = {
     "Coding": "Focus on implementation. Specify the stack, file structure, working code, test cases and how to run the project.",
@@ -83,7 +77,8 @@ def valid_steps(steps):
 
 
 CARD_INSTRUCTIONS = STEP_GUIDE + """
-The primary deliverable is one self-contained ChatGPT prompt in complete_prompt.
+Apply the same quality standards to complete_prompt and every individual card.
+In complete_prompt, synthesize the five strongest compatible ideas into one request.
 Write it in the user's language as a direct request to create the finished work now.
 Synthesize the most useful decisions, ideas and concrete draft content from the five
 stages into one coherent brief. Resolve conflicts in favor of the user's requirements.
@@ -99,13 +94,12 @@ tests for the main flow. Ask for a working preview if supported. Identify integr
 requiring real credentials and use clearly marked sample data. Avoid dead buttons,
 unfinished TODOs and invented claims. For a trip include the proposed itinerary and
 prioritized booking tasks directly in the prompt. Tailor other deliverables equally.
-Keep complete_prompt under 4000 characters. The five cards below support the same result.
+Keep complete_prompt under 4000 characters. Apply these requirements to each card too.
 
-Assign each stage exactly once in dependency order: Plan, Prepare, Create, Improve, Deliver.
-Each stage must supply what the next stage needs. Introduce prerequisites before use.
-Write each prompt for a fresh ChatGPT conversation. State the concrete outcome, audience,
-essential constraints and exact format of the response. Carry forward specific decisions
-from earlier stages so the user can paste a single card without the rest of the chat.
+Assign each stage exactly once. State the full task, audience, context and constraints
+in each prompt field. In each deliverable field write a direct instruction specifying
+the complete output, its format and what must work. The app appends that instruction
+to the prompt. Make all three worked steps support that card's complete solution.
 Give a sensible default for missing details and flag assumptions. Ask a question only
 when a missing fact would materially change the result. Make step three a concrete
 acceptance check with an example or expected outcome that ChatGPT can verify.
@@ -122,29 +116,29 @@ Do not label it as a suggestion. Apply it in the answer.
 
 Produce five prompt-and-answer pairs. After writing each prompt, actually carry out its
 three steps in the answer field. Provide the concrete artifact or solution itself, never
-a restatement of the task or instructions to ask another AI. Use prior answers as context.
+a restatement of the task or instructions to ask another AI. Answer each card independently.
 For a to-do list or trip, deliver an actionable checklist using checkboxes, grouped by
 when tasks should happen. Include concrete actions, dependencies and proposed choices,
 with one useful alternative. For example, for a France vacation, propose a manageable
 route, group nearby activities, include transport and reservation tasks, offer a rainy-day
-alternative and give a consolidated checklist in Deliver. Adapt to the user's actual
+alternative and give a consolidated checklist in every answer. Adapt to the user's actual
 destination, interests and pace. Distinguish suggested dates and budget assumptions from
 confirmed details. Flag changing prices, schedules and entry rules for verification.
 Do not invent bookings or imply a task has been completed.
 For writing include actual finished prose. For coding include working source and file
-names where appropriate. For design include exact specifications. The Deliver answer
-must give a usable final version consistent with earlier decisions. For large requests
+names where appropriate. For design include exact specifications. Every answer
+must give a usable final version consistent with its own prompt. For large requests
 scope a compact working example. Never claim to have executed code. Keep answers concise,
 around 200 to 450 tokens each, allowing extra space for final code. Each card must be
 usable on its own when selected. Include the relevant project context in its body
-and identify any inputs needed from earlier stages. Address the receiving AI directly.
+and include any necessary starting details. Address the receiving AI directly.
 Ask it to create the artifact now. For coding tasks request complete runnable code
 and exact setup instructions. For a 3D game, cover the scene, camera, controls,
-game loop, collision handling and playtesting across the cards when relevant.
+game loop, collision handling and playtesting in each card when relevant.
 Use family-friendly language. Give each card a short descriptive title, direct task and three
-distinct actionable steps. Keep each title under 80 characters and each prompt including suggestion and steps under
+distinct actionable steps. Keep each title under 80 characters and each prompt including deliverable, suggestion and steps under
 1200 characters. Return JSON only:
-{"complete_prompt":"...","cards":[{"stage":"Plan","title":"...","prompt":"...","suggestion":"...","steps":[{"action":"...","example":"..."}],"answer":"..."}]}."""
+{"complete_prompt":"...","cards":[{"stage":"Plan","title":"...","prompt":"...","deliverable":"...","suggestion":"...","steps":[{"action":"...","example":"..."}],"answer":"..."}]}."""
 
 CARD_FORMAT = {
     "type": "json_schema", "name": "prompt_cards", "strict": True,
@@ -154,8 +148,9 @@ CARD_FORMAT = {
             "type": "array", "minItems": 5, "maxItems": 5,
             "items": {
                 "type": "object", "additionalProperties": False,
-                "required": ["stage", "title", "prompt", "suggestion", "steps", "answer"],
+                "required": ["stage", "title", "prompt", "deliverable", "suggestion", "steps", "answer"],
                 "properties": {
+                    "deliverable": {"type": "string"},
                     "suggestion": {"type": "string"},
                     "answer": {"type": "string"},
                     "stage": {"type": "string", "enum": list(STAGES)},
@@ -307,11 +302,12 @@ def parse_cards(items):
             if not valid_steps(item["steps"]):
                 return []
             steps = [part["action"].strip() + "\n" + part["example"].strip() for part in item["steps"]]
-            if not all(isinstance(v, str) and v.strip() for v in [item["title"], item["prompt"], item["suggestion"], item["answer"], *steps]):
+            if not all(isinstance(v, str) and v.strip() for v in [item["title"], item["prompt"], item["deliverable"], item["suggestion"], item["answer"], *steps]):
                 return []
-            card = make_card(item["title"], item["prompt"], steps, item["suggestion"])
+            prompt = include_suggestions(item["prompt"], [item["deliverable"].strip()])
+            card = make_card(item["title"], prompt, steps, item["suggestion"])
             result = item["answer"].strip()
-            if len(result) > 20000 or "\x00" in result or result.casefold() in (card["prompt"].casefold(), card["text"].casefold()):
+            if len(result) > 20000 or "\x00" in result or result.casefold() in (item["prompt"].strip().casefold(), card["prompt"].casefold(), card["text"].casefold()):
                 return []
             card["answer"] = result
             card["guidance"] = item["steps"]

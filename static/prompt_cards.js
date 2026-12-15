@@ -24,7 +24,7 @@
   const initial = generate?.textContent;
   generator?.addEventListener('submit', () => {
     generate.disabled = true;
-    generate.textContent = 'Creating your prompt and answers…';
+    generate.textContent = 'Generating 5 unique prompts…';
   });
   window.addEventListener('pageshow', () => {
     if (!generate) return;

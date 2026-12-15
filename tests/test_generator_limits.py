@@ -19,7 +19,7 @@ from siteapp.ai_usage import daily_window
 
 
 ANSWER = json.dumps({"complete_prompt": "Build a responsive portfolio with complete files.", "cards": [
-    {"stage": STAGES[i], "suggestion": f"Suggestion {i}", "answer": f"Answer {i}", "title": f"Title {i}", "prompt": f"Write version {i}", "steps": [dict(action=f"Draft section {i}-{j}", example=f"Example {i}-{j}") for j in range(3)]}
+    {"stage": STAGES[i], "deliverable": f"Return complete file {i}.", "suggestion": f"Suggestion {i}", "answer": f"Answer {i}", "title": f"Title {i}", "prompt": f"Write version {i}", "steps": [dict(action=f"Draft section {i}-{j}", example=f"Example {i}-{j}") for j in range(3)]}
     for i in range(5)
 ]})
 
@@ -268,7 +268,7 @@ class GeneratorLimits(unittest.TestCase):
         positions = [page.index(f"Title {i}") for i in range(5)]
         self.assertEqual(positions, sorted(positions))
         for i, stage in enumerate(STAGES, 1):
-            self.assertIn(f"Step {i} · {stage}", page)
+            self.assertIn(f"Option {i} · {stage}", page)
 
     def test_answers_follow_their_cards_and_save_privately(self):
         payload = json.loads(ANSWER)
@@ -469,3 +469,20 @@ class GeneratorLimits(unittest.TestCase):
             for private in ("$1 weekly", "45,678", "12345", "$0.90", "input tokens"):
                 self.assertNotIn(private, page)
         self.assertNotIn("Summer trip", self.signed_in(2).get("/prompt-generator").text)
+
+    def test_every_option_includes_its_own_deliverable(self):
+        page = self.submit(idea="Make a booking website", category="Coding").text
+        options = page.split('<article class="variant">')[1:]
+        self.assertEqual(len(options), 5)
+        for i, option in enumerate(options):
+            text = option.split('class="editor"', 1)[1].split("</textarea>", 1)[0]
+            self.assertIn(f"Return complete file {i}.", text)
+            self.assertIn(f"Suggestion {i}", text)
+            self.assertLessEqual(len(text), 1500)
+        self.assertIn("five equally complete standalone prompts", self.generate.call_args.args[1])
+
+    def test_incomplete_option_does_not_cost_a_try(self):
+        payload = json.loads(ANSWER)
+        payload["cards"][0]["deliverable"] = ""
+        self.generate.return_value = json.dumps(payload)
+        self.assertIn("No try was used", self.submit().text)

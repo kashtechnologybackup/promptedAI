@@ -43,7 +43,7 @@
             <input id="audience" name="audience" maxlength="200" value="{{ audience }}" placeholder="First-time customers on mobile">
             <label for="details"><span id="question">{{ kinds.get(kind, kinds.auto)[1] }}</span> <small>Optional</small></label>
             <textarea id="details" name="details" rows="4" maxlength="1500">{{ details }}</textarea>
-            <p>OpenAI will receive your answers and the combined prompt below. Each result is saved privately in <strong>{{ folder.name }}</strong>.{% if remaining is not none %} Success uses one of your {{ remaining }} remaining daily tries.{% endif %}</p>
+            <p>Review your combined prompt for sensitive details before generating. Each result is saved privately in <strong>{{ folder.name }}</strong>.{% if remaining is not none %} Success uses one of your {{ remaining }} remaining daily tries.{% endif %} <a href="{{ url_for('data_usage') }}">How we use your data</a></p>
             <button class="button" type="submit">Generate and save result</button>
           </form>
         {% endif %}
